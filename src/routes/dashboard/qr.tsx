@@ -4,7 +4,7 @@ import { useQuery } from 'convex/react'
 import QRCode from 'qrcode'
 import { api } from '../../../convex/_generated/api'
 import { EmptyState, Skeleton } from '../../components/dashboard-ui'
-import { Download, Printer } from '../../components/icons'
+import { Printer } from '../../components/icons'
 
 export const Route = createFileRoute('/dashboard/qr')({ component: QrPage })
 
@@ -27,11 +27,6 @@ function QrPage() {
           <h1 className="display-title m-0 text-4xl font-semibold">QR Poster</h1>
         </div>
         <div className="flex gap-2">
-          {qrDataUrl ? (
-            <a href={qrDataUrl} download="wedding-qr.png" className="demo-button no-underline hover:no-underline">
-              <Download size={16} /> Download PNG
-            </a>
-          ) : null}
           <button type="button" className="demo-button demo-button-secondary" onClick={() => window.print()}>
             <Printer size={16} /> Print poster
           </button>
@@ -65,7 +60,7 @@ function QrPage() {
           <p className="text-sm">{settings.venue}</p>
 
           {qrDataUrl ? (
-            <img src={qrDataUrl} alt="QR code for guest registration" className="mx-auto my-6 w-64 max-w-full" />
+            <img src={qrDataUrl} alt="QR code for guest registration" draggable={false} onContextMenu={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()} className="mx-auto my-6 w-64 max-w-full select-none" />
           ) : (
             <Skeleton className="mx-auto my-6 h-64 w-64 max-w-full rounded-xl" />
           )}

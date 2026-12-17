@@ -147,8 +147,8 @@ export function GuestLanding({ qrToken }: { qrToken?: string }) {
   if (settings === undefined && !success) {
     return (
       <main className="guest-experience relative isolate flex min-h-svh items-center justify-center overflow-hidden bg-[#0d2247] px-4 py-10" aria-busy="true">
-        <img src="/couple.jpg" alt="" aria-hidden className="absolute inset-0 -z-20 h-full w-full object-cover object-[50%_45%]" />
-        <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(7,23,51,.55),rgba(7,23,51,.8)_55%,#0d2247)]" />
+        <img src="/registration-background.jpg" alt="" aria-hidden draggable={false} onContextMenu={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()} className="pointer-events-none absolute inset-0 -z-20 h-full w-full select-none object-cover object-[50%_45%]" />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(7,23,51,.68),rgba(7,23,51,.86)_55%,#0d2247)]" />
         <section className="w-full max-w-3xl rounded-[2rem] border border-white/10 bg-[#0d2247]/35 p-8 text-center backdrop-blur-sm sm:p-12">
           <span className="sr-only">Loading wedding invitation</span>
           <Skeleton className="mx-auto h-3 w-24 bg-white/15" />
@@ -163,8 +163,8 @@ export function GuestLanding({ qrToken }: { qrToken?: string }) {
   if (settings === null && !success) {
     return (
       <main className="guest-experience relative isolate flex min-h-svh items-center justify-center overflow-hidden bg-[#0d2247] px-4 py-10 text-center text-white">
-        <img src="/couple.jpg" alt="" aria-hidden className="absolute inset-0 -z-20 h-full w-full object-cover object-[50%_45%]" />
-        <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(7,23,51,.55),rgba(7,23,51,.8)_55%,#0d2247)]" />
+        <img src="/registration-background.jpg" alt="" aria-hidden draggable={false} onContextMenu={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()} className="pointer-events-none absolute inset-0 -z-20 h-full w-full select-none object-cover object-[50%_45%]" />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(7,23,51,.68),rgba(7,23,51,.86)_55%,#0d2247)]" />
         <section className="relative max-w-lg rounded-[2rem] border border-white/10 bg-[#0d2247]/55 p-8 backdrop-blur-sm">
           <h1 className="display-title m-0 text-3xl font-semibold">Invitation details are being prepared</h1>
           <p className="mt-3 text-sm text-white/80">Please check with the wedding team for registration details.</p>
@@ -175,8 +175,8 @@ export function GuestLanding({ qrToken }: { qrToken?: string }) {
 
   return (
     <div className="guest-experience relative isolate min-h-svh overflow-hidden bg-[#0d2247] text-white">
-      <img src="/couple.jpg" alt="" aria-hidden className="guest-backdrop absolute inset-0 -z-20 h-full w-full object-cover object-[50%_45%]" />
-      <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(7,23,51,.45),rgba(7,23,51,.72)_48%,#0d2247)]" />
+      <img src="/registration-background.jpg" alt="" aria-hidden draggable={false} onContextMenu={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()} className="guest-backdrop pointer-events-none absolute inset-0 -z-20 h-full w-full select-none object-cover object-[50%_45%]" />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(7,23,51,.68),rgba(7,23,51,.86)_48%,#0d2247)]" />
 
       {!showForm && !success && !closed ? (
         <main className="guest-screen flex min-h-svh items-center justify-center px-4 py-10 text-center">
