@@ -1,0 +1,106 @@
+# Benson & Yeboah Wedding — Guest Platform
+
+**TanStack Start + Convex.** One wedding: Dr. Yaw Obeng Benson & Dr. Akosua Nyanta Yeboah,
+Sunday, January 10, 2027, 2:00 PM, Labone S.D.A Church. Colours: navy, gold, white.
+
+Guests scan a QR poster at the entrance, fill a short form telling us who they are here for,
+and the wedding programme PDF downloads to their phone automatically. Helpers can register
+guests who cannot scan, log gifts, and the team can text guests by group with Hubtel SMS.
+
+## Features
+
+| Area | What it does |
+| --- | --- |
+| Public landing (`/`) | Couple, date, venue, invitation image, RSVP contacts from the invitation |
+| QR check-in (`/checkin?e=<token>`) | Name, phone, email, "here for" (bride/groom/couple/families/friend/other), relationship, party size → then **auto-downloads the programme PDF** |
+| Dashboard (`/login`, `/dashboard`) | Live stats, guests by side/source, gifts + cash total, programme downloads, recent guests |
+| Guests | Search/filter by side, source, group. Manual registration form (helpers), edit, admin delete. QR scans appear instantly (Convex reactivity) |
+| Gifts | Record cash/item/other gifts, link donor to a guest, cash totals |
+| Groups | e.g. Bride's Family, VIPs, Choir & Ushers — used for SMS targeting |
+| SMS (Hubtel) | Compose to all / a group / selected guests, `{name}` personalisation, per-recipient status, campaign history. **Mock mode** (no SMS sent) until Hubtel keys are set |
+| QR Poster | Printable poster + PNG download encoding `/checkin?e=<token>` |
+| Settings (admin) | Names/date/venue/welcome text, open/close registration, **upload programme PDF** to Convex storage, regenerate QR token |
+| Team users (admin) | Create ADMIN/HELPER accounts, deactivate accounts |
+
+Roles: **ADMIN** (settings, programme, users, deletes) and **HELPER** (registrars: manual
+guest registration, gifts, viewing). Every protected Convex function re-validates the session
+token server-side. Passwords are salted SHA-256 hashed in Convex actions; sessions last 7 days.
+
+## Setup (one time)
+
+Node 22 is required (the machine's default node is v16):
+
+```bash
+export PATH="$HOME/.nvm/versions/node/v22.21.1/bin:$PATH"
+npm install
+npx convex dev        # log in / create a Convex project; writes VITE_CONVEX_URL to .env.local
+npx convex run seed:seed
+npm run dev           # http://localhost:3000
+```
+
+`npx convex dev` also regenerates `convex/_generated/*` — the checked-in files there are
+hand-written stubs (types in `.d.ts`, runtime in `api.js`) so the app typechecks and builds
+before a deployment exists. After codegen you can delete the `as any` casts marked
+"stub-phase" in `src/routes/dashboard/*`.
+
+### Demo login (change immediately)
+
+- Email: `admin@wedding.local` · Password: `Admin1234`
+- Seeded as ADMIN with 2 demo guests (`DEMO — Ama Serwaa`, `DEMO — Kofi Mensah`), 1 demo cash
+  gift, and sample groups. Delete the demos freely.
+- After first login: create your own admin under **Team Users**, deactivate the demo admin —
+  or use `auth:changePassword` from the Console/`npx convex run`.
+
+### Hubtel SMS (optional, costs per SMS)
+
+Set these in the Convex environment (server-side, never in `.env.local`):
+
+```bash
+npx convex env set HUBTEL_CLIENT_ID <id>
+npx convex env set HUBTEL_CLIENT_SECRET <secret>
+npx convex env set HUBTEL_SENDER_ID <sender-id>
+# optional endpoint override (e.g. test): 
+npx convex env set HUBTEL_API_URL https://api-t.hubtel.com/v1/messages/send
+```
+
+Default endpoint: `https://sms-api.hubtel.com/v1/messages/send` — **verify against your
+Hubtel account/docs before go-live.** Without keys, campaigns record every recipient as
+`MOCK` and nothing is sent. Ghana numbers are normalised (`0244…`/`+233…` → `233…`).
+Campaigns are capped at 500 recipients.
+
+## Wedding-day runbook
+
+1. Dashboard → **Settings & Programme**: check names/date/venue, turn registration **on**, upload the programme PDF.
+2. Dashboard → **QR Poster**: print (A4) and place at the entrance + registration desk.
+3. Create **HELPER** accounts for ushers/registrars (Team Users) — they use *Guests → Register manually* for anyone who can't scan, and *Gifts* to log gifts.
+4. After the wedding: **Messages** to send thank-yous (all guests, or a group), and export gift/guest lists from the dashboard tables.
+
+## Development
+
+```bash
+npm run dev        # TanStack Start dev server (port 3000)
+npx convex dev     # watch Convex functions/schema (separate terminal)
+npx tsc --noEmit   # typecheck (clean at time of writing)
+npm run build      # production build (client + SSR)
+```
+
+## Project layout
+
+```
+convex/            schema, auth, guests, gifts, groups, settings, messages (Hubtel), seed
+src/routes/        index (landing), checkin, login, dashboard/* (overview, guests, gifts,
+                   groups, messages, qr, settings, users)
+src/lib/app.tsx    Convex client + auth context + labels
+public/couple.jpg      couple photo behind the welcome hero (placeholder stock
+                       photo — replace this file with the couple's real photo)
+public/invitation.jpg  invitation artwork (login page side panel)
+```
+
+## Notes / follow-ups
+
+- SMS is one-way broadcast (no replies handling). Hubtel delivery reports are best-effort.
+- The public `settings:getSettings` query exposes the QR token (needed to render posters);
+  treat printed posters as the access control — regenerating the token invalidates old ones.
+- No email sending; guests get the programme via instant download (plus a "download again" button).
+- Deploy: any Node host for TanStack Start (Nitro) + a Convex production deployment
+  (`npx convex deploy`), set `VITE_CONVEX_URL` to the prod deployment at build time.

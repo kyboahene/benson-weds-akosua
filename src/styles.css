@@ -1,0 +1,806 @@
+
+@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Manrope:wght@400;500;600;700;800&display=swap");
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@theme {
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  --sea-ink: #16294d;
+  --sea-ink-soft: #4a5a7a;
+  --lagoon: #c9a227;
+  --lagoon-deep: #a8861a;
+  --palm: #1e3a6e;
+  --sand: #eef1f8;
+  --foam: #fbfcfe;
+  --surface: rgba(255, 255, 255, 0.74);
+  --surface-strong: rgba(255, 255, 255, 0.9);
+  --line: rgba(22, 41, 77, 0.14);
+  --inset-glint: rgba(255, 255, 255, 0.82);
+  --kicker: #a8861a;
+  --bg-base: #e8edf6;
+  --header-bg: rgba(251, 252, 254, 0.84);
+  --chip-bg: rgba(255, 255, 255, 0.8);
+  --chip-line: rgba(168, 134, 26, 0.35);
+  --link-bg-hover: rgba(255, 255, 255, 0.9);
+  --hero-a: rgba(201, 162, 39, 0.36);
+  --hero-b: rgba(201, 162, 39, 0.22);
+}
+
+:root[data-theme="dark"] {
+  --sea-ink: #e9eefb;
+  --sea-ink-soft: #aebadd;
+  --lagoon: #d9b23a;
+  --lagoon-deep: #e8c766;
+  --palm: #d9b23a;
+  --sand: #0b1e3f;
+  --foam: #0d2247;
+  --surface: rgba(10, 24, 52, 0.8);
+  --surface-strong: rgba(11, 30, 63, 0.92);
+  --line: rgba(201, 162, 39, 0.18);
+  --inset-glint: rgba(194, 247, 238, 0.14);
+  --kicker: #e8c766;
+  --bg-base: #071733;
+  --header-bg: rgba(7, 23, 51, 0.8);
+  --chip-bg: rgba(13, 32, 68, 0.9);
+  --chip-line: rgba(201, 162, 39, 0.24);
+  --link-bg-hover: rgba(24, 44, 49, 0.8);
+  --hero-a: rgba(96, 215, 207, 0.18);
+  --hero-b: rgba(201, 162, 39, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sea-ink: #e9eefb;
+    --sea-ink-soft: #aebadd;
+    --lagoon: #d9b23a;
+    --lagoon-deep: #e8c766;
+    --palm: #d9b23a;
+    --sand: #0b1e3f;
+    --foam: #0d2247;
+    --surface: rgba(10, 24, 52, 0.8);
+    --surface-strong: rgba(11, 30, 63, 0.92);
+    --line: rgba(201, 162, 39, 0.18);
+    --inset-glint: rgba(194, 247, 238, 0.14);
+    --kicker: #e8c766;
+    --bg-base: #071733;
+    --header-bg: rgba(7, 23, 51, 0.8);
+    --chip-bg: rgba(13, 32, 68, 0.9);
+    --chip-line: rgba(201, 162, 39, 0.24);
+    --link-bg-hover: rgba(24, 44, 49, 0.8);
+    --hero-a: rgba(96, 215, 207, 0.18);
+    --hero-b: rgba(201, 162, 39, 0.12);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--sea-ink);
+  font-family: var(--font-sans);
+  background-color: var(--bg-base);
+  background:
+    radial-gradient(1100px 620px at -8% -10%, var(--hero-a), transparent 58%),
+    radial-gradient(1050px 620px at 112% -12%, var(--hero-b), transparent 62%),
+    radial-gradient(720px 380px at 50% 115%, rgba(201, 162, 39, 0.1), transparent 68%),
+    linear-gradient(180deg, color-mix(in oklab, var(--sand) 68%, white) 0%, var(--foam) 44%, var(--bg-base) 100%);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0.28;
+  background:
+    radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.8), transparent 34%),
+    radial-gradient(circle at 78% 26%, rgba(201, 162, 39, 0.2), transparent 42%),
+    radial-gradient(circle at 42% 82%, rgba(201, 162, 39, 0.14), transparent 36%);
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0.14;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(circle at 50% 30%, black, transparent 78%);
+}
+
+a {
+  color: var(--lagoon-deep);
+  text-decoration-color: rgba(50, 143, 151, 0.4);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+a:hover {
+  color: #1e3a6e;
+}
+
+code {
+  font-size: 0.9em;
+  border: 1px solid var(--line);
+  background: color-mix(in oklab, var(--surface-strong) 82%, white 18%);
+  border-radius: 7px;
+  padding: 2px 7px;
+}
+
+pre code {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  font-size: inherit;
+  color: inherit;
+}
+
+.page-wrap {
+  width: min(1080px, calc(100% - 2rem));
+  margin-inline: auto;
+}
+
+.display-title {
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.island-shell {
+  border: 1px solid var(--line);
+  background: linear-gradient(165deg, var(--surface-strong), var(--surface));
+  box-shadow:
+    0 1px 0 var(--inset-glint) inset,
+    0 22px 44px rgba(22, 41, 77, 0.1),
+    0 6px 18px rgba(22, 41, 77, 0.08);
+  backdrop-filter: blur(4px);
+}
+
+.feature-card {
+  background: linear-gradient(165deg, color-mix(in oklab, var(--surface-strong) 93%, white 7%), var(--surface));
+  box-shadow:
+    0 1px 0 var(--inset-glint) inset,
+    0 18px 34px rgba(22, 41, 77, 0.1),
+    0 4px 14px rgba(22, 41, 77, 0.06);
+}
+
+.feature-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--lagoon-deep) 35%, var(--line));
+}
+
+.demo-page {
+  width: min(1080px, calc(100% - 2rem));
+  margin-inline: auto;
+  padding-block: clamp(2.25rem, 6vw, 4.5rem);
+  color: var(--sea-ink);
+}
+
+.demo-page-wide {
+  width: min(1280px, calc(100% - 2rem));
+}
+
+.demo-center {
+  min-height: calc(100vh - 13rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.demo-panel,
+.demo-card {
+  border: 1px solid var(--line);
+  background: linear-gradient(165deg, var(--surface-strong), var(--surface));
+  box-shadow:
+    0 1px 0 var(--inset-glint) inset,
+    0 18px 34px rgba(22, 41, 77, 0.1),
+    0 4px 14px rgba(22, 41, 77, 0.06);
+  backdrop-filter: blur(4px);
+}
+
+.demo-panel {
+  border-radius: 1.25rem;
+  padding: clamp(1.25rem, 4vw, 2rem);
+}
+
+.demo-card {
+  border-radius: 1rem;
+  padding: 1rem;
+}
+
+.demo-title {
+  margin: 0;
+  color: var(--sea-ink);
+  font-size: clamp(1.75rem, 4vw, 2.75rem);
+  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.demo-section-title {
+  margin: 0;
+  color: var(--sea-ink);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.demo-muted {
+  color: var(--sea-ink-soft);
+}
+
+.demo-input,
+.demo-select,
+.demo-textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--surface-strong) 88%, white 12%);
+  color: var(--sea-ink);
+  outline: none;
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.demo-input,
+.demo-select {
+  padding: 0.7rem 0.9rem;
+}
+
+.demo-input-fit {
+  width: auto;
+}
+
+.demo-textarea {
+  min-height: 7rem;
+  padding: 0.8rem 0.9rem;
+  resize: vertical;
+}
+
+.demo-input:focus,
+.demo-select:focus,
+.demo-textarea:focus {
+  border-color: color-mix(in oklab, var(--lagoon-deep) 58%, var(--line));
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--lagoon) 24%, transparent);
+}
+
+.demo-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid color-mix(in oklab, var(--lagoon-deep) 34%, var(--line));
+  border-radius: 0.85rem;
+  background: color-mix(in oklab, var(--lagoon) 22%, var(--surface-strong));
+  color: var(--sea-ink);
+  padding: 0.72rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.demo-button:hover {
+  transform: translateY(-1px);
+  background: color-mix(in oklab, var(--lagoon) 30%, var(--surface-strong));
+}
+
+.demo-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  transform: none;
+}
+
+.demo-button-secondary {
+  border-color: var(--line);
+  background: color-mix(in oklab, var(--surface-strong) 74%, transparent);
+  color: var(--sea-ink-soft);
+}
+
+.demo-button-danger {
+  border-color: rgba(196, 71, 71, 0.28);
+  background: rgba(196, 71, 71, 0.1);
+  color: #9f3030;
+}
+
+.demo-list-item {
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: color-mix(in oklab, var(--chip-bg) 82%, transparent);
+  padding: 0.9rem 1rem;
+}
+
+.demo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid var(--chip-line);
+  border-radius: 999px;
+  background: var(--chip-bg);
+  color: var(--sea-ink-soft);
+  padding: 0.35rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.demo-alert {
+  border: 1px solid rgba(193, 126, 42, 0.3);
+  border-radius: 1rem;
+  background: rgba(193, 126, 42, 0.1);
+  color: var(--sea-ink);
+  padding: 1rem;
+}
+
+.demo-alert-danger {
+  border-color: rgba(196, 71, 71, 0.3);
+  background: rgba(196, 71, 71, 0.1);
+}
+
+.demo-code-block {
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: color-mix(in oklab, var(--chip-bg) 88%, transparent);
+  color: var(--sea-ink);
+  padding: 1rem;
+}
+
+.demo-table-shell {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: color-mix(in oklab, var(--surface-strong) 78%, transparent);
+}
+
+.demo-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--sea-ink);
+}
+
+.demo-table th,
+.demo-table td {
+  border-bottom: 1px solid var(--line);
+  padding: 0.75rem 1rem;
+  text-align: left;
+}
+
+.demo-table th {
+  background: color-mix(in oklab, var(--chip-bg) 88%, transparent);
+  color: var(--sea-ink);
+  font-weight: 700;
+}
+
+.demo-table tr:hover td {
+  background: color-mix(in oklab, var(--lagoon) 8%, transparent);
+}
+
+button,
+.island-shell,
+a {
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease,
+    transform 180ms ease;
+}
+
+.island-kicker {
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 700;
+  font-size: 0.69rem;
+  color: var(--kicker);
+}
+
+.nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  color: var(--sea-ink-soft);
+}
+
+.nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -6px;
+  width: 100%;
+  height: 2px;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: linear-gradient(90deg, var(--lagoon), #c9a227);
+  transition: transform 170ms ease;
+}
+
+.nav-link:hover,
+.nav-link.is-active {
+  color: var(--sea-ink);
+}
+
+.nav-link:hover::after,
+.nav-link.is-active::after {
+  transform: scaleX(1);
+}
+
+@media (max-width: 640px) {
+  .nav-link::after {
+    bottom: -4px;
+  }
+}
+
+.site-footer {
+  border-top: 1px solid var(--line);
+  background: color-mix(in oklab, var(--header-bg) 84%, transparent 16%);
+}
+
+.rise-in {
+  animation: rise-in 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ===== Wedding theme: navy / gold / white (from invitation) ===== */
+:root {
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --sea-ink: #16294d;
+  --sea-ink-soft: #4a5a7a;
+  --lagoon: #c9a227;
+  --lagoon-deep: #a8861a;
+  --palm: #1e3a6e;
+  --sand: #eef1f8;
+  --foam: #fbfcfe;
+  --surface: rgba(255, 255, 255, 0.82);
+  --surface-strong: rgba(255, 255, 255, 0.96);
+  --line: rgba(22, 41, 77, 0.16);
+  --inset-glint: rgba(255, 255, 255, 0.9);
+  --kicker: #a8861a;
+  --bg-base: #e8edf6;
+  --header-bg: rgba(251, 252, 254, 0.88);
+  --chip-bg: rgba(255, 255, 255, 0.85);
+  --chip-line: rgba(168, 134, 26, 0.35);
+  --link-bg-hover: rgba(255, 255, 255, 0.95);
+  --hero-a: rgba(30, 58, 110, 0.28);
+  --hero-b: rgba(201, 162, 39, 0.22);
+}
+.display-title { font-family: "Cormorant Garamond", Georgia, serif; }
+body {
+  background:
+    radial-gradient(1100px 620px at -8% -10%, var(--hero-a), transparent 58%),
+    radial-gradient(1050px 620px at 112% -12%, var(--hero-b), transparent 62%),
+    linear-gradient(180deg, #ffffff 0%, var(--foam) 44%, var(--bg-base) 100%);
+}
+a { color: var(--lagoon-deep); text-decoration-color: rgba(168,134,26,.45); }
+a:hover { color: #1e3a6e; }
+@media print {
+  .no-print { display: none !important; }
+}
+
+/* ===== Component polish: panels, tables, legacy button/pill classes ===== */
+.demo-panel, .demo-card {
+  border: 1px solid rgba(22,41,77,.12);
+  background: rgba(255,255,255,.94);
+  box-shadow: 0 18px 45px rgba(22,41,77,.10);
+  border-radius: 1.5rem;
+}
+.demo-panel { padding: clamp(1.25rem, 3vw, 2rem); }
+.demo-card { border-radius: 1.25rem; padding: 1.1rem 1.25rem; }
+.demo-section-title { color: #16294d; font-size: 1.05rem; }
+.demo-table th { background: #16294d; color: #fff; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; border-bottom: none; }
+.demo-table td { border-bottom: 1px solid rgba(22,41,77,.10); }
+.demo-table tr:hover td { background: rgba(201,162,39,.08); }
+.demo-table-shell { border: 1px solid rgba(22,41,77,.14); border-radius: 1rem; overflow: hidden; box-shadow: 0 10px 30px rgba(22,41,77,.08); }
+.demo-pill { border: 1px solid rgba(168,134,26,.45); background: rgba(201,162,39,.14); color: #7a5f0e; }
+.demo-list-item { border: 1px solid rgba(22,41,77,.12); background: #fff; border-radius: 1rem; }
+.demo-button {
+  background: #16294d; color: #fff; border: 1px solid #16294d; border-radius: 999px;
+  box-shadow: 0 10px 24px rgba(22,41,77,.25);
+}
+.demo-button:hover { background: #1e3a6e; }
+.demo-button-secondary { background: #fff; color: #16294d; border-color: rgba(22,41,77,.25); box-shadow: none; }
+.demo-button-secondary:hover { background: rgba(201,162,39,.12); border-color: #a8861a; }
+.demo-alert { border-radius: 1rem; background: rgba(201,162,39,.12); border-color: rgba(168,134,26,.45); color: #5c4a08; }
+.demo-alert-danger { background: rgba(180,35,24,.06); border-color: rgba(180,35,24,.35); color: #b42318; }
+.demo-input, .demo-select, .demo-textarea {
+  border: 1px solid rgba(22,41,77,.20); border-radius: .75rem; background: #fff; color: #16294d;
+  box-shadow: inset 0 1px 2px rgba(22,41,77,.06);
+}
+.demo-input:focus, .demo-select:focus, .demo-textarea:focus {
+  border-color: #c9a227; box-shadow: none;
+}
+
+/* Dashboard / app content stays light-themed even in system dark mode */
+.app-light {
+  --sea-ink: #16294d;
+  --sea-ink-soft: #4a5a7a;
+  --lagoon: #c9a227;
+  --lagoon-deep: #a8861a;
+  --palm: #1e3a6e;
+  --line: rgba(22, 41, 77, 0.16);
+  --kicker: #a8861a;
+  color: #25324a;
+  background: #f7f6f1;
+  color-scheme: light;
+}
+
+/* A calmer welcome desk: warm paper, crisp rules, and just enough gold. */
+.app-light .wedding-sidebar,
+.app-light .wedding-mobile-header {
+  background: #16294d;
+}
+
+.app-light .wedding-sidebar nav a[aria-current="page"] {
+  background: #f3ead0;
+  color: #16294d;
+}
+
+.app-light .demo-panel,
+.app-light .demo-card {
+  border: 1px solid #e6e1d4;
+  border-radius: 14px;
+  background: #fffefa;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.app-light .dashboard-summary {
+  overflow: hidden;
+  border: 1px solid #e6e1d4;
+  border-radius: 14px;
+  background: #fffefa;
+}
+
+.app-light .dashboard-stat {
+  min-width: 0;
+  padding: 1rem 1.1rem;
+}
+
+.app-light .dashboard-stat + .dashboard-stat {
+  border-left: 1px solid #eee9dc;
+}
+
+@media (max-width: 1023px) {
+  .app-light .dashboard-stat:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .app-light .dashboard-stat:nth-child(n + 3) {
+    border-top: 1px solid #eee9dc;
+  }
+}
+
+.app-light .demo-panel {
+  padding: clamp(1.15rem, 2.5vw, 1.65rem);
+}
+
+.app-light .demo-card {
+  border-radius: 12px;
+  padding: 1rem 1.1rem;
+}
+
+.app-light .demo-card .island-kicker {
+  color: #77642b;
+  letter-spacing: 0.08em;
+}
+
+.app-light .demo-table-shell {
+  border: 1px solid #e6e1d4;
+  border-radius: 12px;
+  background: #fffefa;
+  box-shadow: none;
+}
+
+.app-light .demo-table th {
+  background: #f3f0e7;
+  color: #3f4c61;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+.app-light .demo-table td {
+  border-bottom-color: #eeeae0;
+}
+
+.app-light .demo-table tr:hover td {
+  background: #fbf8ef;
+}
+
+.app-light .demo-list-item {
+  border-color: #eee9dc;
+  border-radius: 10px;
+  background: #fffefa;
+}
+
+.app-light .demo-pill {
+  border-color: #e8ddb9;
+  background: #f8f3e4;
+  color: #665622;
+}
+
+.app-light .demo-button {
+  border-radius: 10px;
+  box-shadow: none;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.app-light .demo-button:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.app-light .demo-input,
+.app-light .demo-select,
+.app-light .demo-textarea,
+.app-light input,
+.app-light textarea {
+  box-shadow: none;
+}
+
+.app-modal {
+  /* Explicit centering — don't rely on the UA dialog placement, which
+     preflight resets can break. fixed + inset:0 + margin:auto centres it. */
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  width: min(36rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: min(90vh, 48rem);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #e6e1d4;
+  border-radius: 16px;
+  background: #fffefa;
+  color: #25324a;
+  box-shadow: 0 24px 70px rgba(10, 22, 42, 0.35);
+  animation: app-modal-in 180ms ease-out;
+}
+
+.app-modal::backdrop {
+  background: rgba(10, 22, 42, 0.55);
+  backdrop-filter: blur(8px) saturate(1.1);
+  -webkit-backdrop-filter: blur(8px) saturate(1.1);
+}
+
+@keyframes app-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Sidebar nav colours — scoped rules so they win over the global gold link
+   colour. Inactive: soft white on navy. Hover: white surface tint, white text,
+   gold icon only. Active page: warm ivory surface, navy text. */
+.wedding-sidebar nav a {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.wedding-sidebar nav a svg {
+  color: rgba(255, 255, 255, 0.5);
+  transition: color 150ms ease;
+}
+
+.wedding-sidebar nav a:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.wedding-sidebar nav a:hover svg {
+  color: #e8c766;
+}
+
+.wedding-sidebar nav a[aria-current='page'] {
+  background: #f3ead0;
+  color: #16294d;
+}
+
+.wedding-sidebar nav a[aria-current='page'] svg {
+  color: #a8861a;
+}
+
+.wedding-mobile-header nav a {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.wedding-mobile-header nav a:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.wedding-mobile-header nav a[aria-current='page'] {
+  background: #c9a227;
+  border-color: #c9a227;
+  color: #16294d;
+}
+
+.app-modal-content {
+  padding: clamp(1.25rem, 4vw, 2rem);
+}
+
+.app-modal-close {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #e6e1d4;
+  border-radius: 10px;
+  background: #fffefa;
+  color: #4a5a7a;
+  cursor: pointer;
+}
+
+.app-modal-close:hover {
+  border-color: #c9a227;
+  color: #16294d;
+}
+
+.app-light [class*="shadow-"] {
+  box-shadow: none !important;
+}
+
+.app-light a {
+  text-decoration-color: #d9c98f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-light *,
+  .app-light *::before,
+  .app-light *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* QR welcome hero: gentle photo drift + rise-in copy/form */
+@keyframes hero-drift {
+  from { transform: scale(1.05); }
+  to { transform: scale(1.13); }
+}
+.hero-photo { animation: hero-drift 18s ease-in-out infinite alternate; }
+
+@keyframes hero-rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.hero-rise { animation: hero-rise 900ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes form-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.form-rise { animation: form-rise 500ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-photo, .hero-rise, .form-rise { animation: none; }
+}
