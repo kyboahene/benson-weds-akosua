@@ -1,11 +1,11 @@
 import { v } from 'convex/values'
 import { mutation, query } from './_generated/server'
-import { requireAdmin, requireUser } from './auth'
+import { requireAdmin, requireOrganizer } from './auth'
 
 export const listGroups = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
-    await requireUser(ctx, token)
+    await requireOrganizer(ctx, token)
     const groups = await ctx.db.query('groups').order('asc').collect()
     const guests = await ctx.db.query('guests').collect()
     return groups.map((g) => ({
@@ -23,7 +23,7 @@ export const createGroup = mutation({
     color: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await requireUser(ctx, args.token)
+    await requireOrganizer(ctx, args.token)
     return await ctx.db.insert('groups', {
       name: args.name.trim(),
       description: args.description?.trim() || undefined,
@@ -42,7 +42,7 @@ export const updateGroup = mutation({
     color: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await requireUser(ctx, args.token)
+    await requireOrganizer(ctx, args.token)
     await ctx.db.patch(args.groupId, {
       name: args.name.trim(),
       description: args.description?.trim() || undefined,

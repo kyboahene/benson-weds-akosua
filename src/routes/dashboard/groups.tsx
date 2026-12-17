@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery } from 'convex/react'
-import { Plus, Trash2 } from 'lucide-react'
 import { api } from '../../../convex/_generated/api'
 import { errorMessage, useAuth } from '../../lib/app'
+import { CardGridSkeleton, EmptyState, Pagination, usePageSlice } from '../../components/dashboard-ui'
+import { Delete, Plus } from '../../components/icons'
 import { Button, Input, Modal } from '../../components/ui'
 
 export const Route = createFileRoute('/dashboard/groups')({ component: GroupsPage })
@@ -15,6 +16,8 @@ function GroupsPage() {
   const groups = useQuery(api.groups.listGroups, token ? { token } : 'skip') as any
   const createGroup = useMutation(api.groups.createGroup)
   const deleteGroup = useMutation(api.groups.deleteGroup)
+  const groupRows = groups ?? []
+  const { page, setPage, pageCount, pageSize, total, items: pageGroups } = usePageSlice(groupRows)
 
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -44,6 +47,9 @@ function GroupsPage() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="display-title mb-1 text-4xl font-semibold">Groups</h1>
+          <p className="m-0 max-w-2xl text-sm text-[var(--sea-ink-soft)]">
+            Groups are staff-managed lists for organizing guests and targeting group messages. Guests can belong to several groups, separately from who they are here for.
+          </p>
         </div>
         <Button type="button" onClick={() => { setError(null); setModalOpen(true) }}>
           <Plus size={16} /> New group
@@ -73,35 +79,34 @@ function GroupsPage() {
         </form>
       </Modal>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <section>
         {!groups ? (
-          <p className="text-[var(--sea-ink-soft)]">Loading groups…</p>
+          <CardGridSkeleton count={6} />
         ) : groups.length === 0 ? (
-          <p className="text-[var(--sea-ink-soft)]">No groups yet.</p>
+          <div className="demo-panel"><EmptyState>No groups yet.</EmptyState></div>
         ) : (
-          groups.map((g: any) => (
-            <article key={g._id} className="demo-card flex items-start justify-between gap-3">
-              <div>
-                <h2 className="m-0 text-base font-bold">{g.name}</h2>
-                {g.description ? <p className="mt-1 text-sm text-[var(--sea-ink-soft)]">{g.description}</p> : null}
-                <p className="mt-2"><span className="demo-pill">{g.memberCount} guest{g.memberCount === 1 ? '' : 's'}</span></p>
-              </div>
-              {isAdmin ? (
-                <Button
-                  type="button"
-                  variant="danger"
-                  className="!px-2.5 !py-1.5"
-                  title="Delete group (admin) — guests keep their other groups"
-                  onClick={async () => {
-                    if (!token || !window.confirm(`Delete group “${g.name}”? Guests are unlinked, not deleted.`)) return
-                    await deleteGroup({ token, groupId: g._id })
-                  }}
-                >
-                  <Trash2 size={14} />
-                </Button>
-              ) : null}
-            </article>
-          ))
+          <>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {pageGroups.map((g: any) => (
+                <article key={g._id} className="demo-card flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="m-0 text-base font-bold">{g.name}</h2>
+                    {g.description ? <p className="mt-1 text-sm text-[var(--sea-ink-soft)]">{g.description}</p> : null}
+                    <p className="mt-2"><span className="demo-pill">{g.memberCount} guest{g.memberCount === 1 ? '' : 's'}</span></p>
+                  </div>
+                  {isAdmin ? (
+                    <button type="button" className="icon-action icon-action-danger" aria-label={`Delete ${g.name}`} title="Delete" onClick={async () => {
+                      if (!token || !window.confirm(`Delete group “${g.name}”? Guests are unlinked, not deleted.`)) return
+                      await deleteGroup({ token, groupId: g._id })
+                    }}>
+                      <Delete size={20} />
+                    </button>
+                  ) : null}
+                </article>
+              ))}
+            </div>
+            <Pagination page={page} pageCount={pageCount} total={total} pageSize={pageSize} onPageChange={setPage} />
+          </>
         )}
       </section>
     </main>

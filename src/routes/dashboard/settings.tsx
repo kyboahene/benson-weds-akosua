@@ -1,9 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery } from 'convex/react'
-import { RefreshCw, Upload } from 'lucide-react'
 import { api } from '../../../convex/_generated/api'
 import { errorMessage, useAuth } from '../../lib/app'
+import { FormSkeleton } from '../../components/dashboard-ui'
+import { Refresh, Upload } from '../../components/icons'
+import { Skeleton } from '../../components/dashboard-ui'
 import { Button, Checkbox, Input, Textarea } from '../../components/ui'
 
 export const Route = createFileRoute('/dashboard/settings')({ component: SettingsPage })
@@ -51,6 +53,8 @@ function SettingsPage() {
       </main>
     )
   }
+
+  if (settings === undefined) return <FormSkeleton fields={7} />
 
   async function onSave(ev: FormEvent) {
     ev.preventDefault()
@@ -157,14 +161,19 @@ function SettingsPage() {
 
       <section className="demo-panel">
         <h2 className="demo-section-title mb-3">Wedding programme (PDF)</h2>
-        <p className="text-sm text-[var(--sea-ink-soft)]">
+        {programme === undefined ? (
+          <div className="space-y-3" aria-busy="true" aria-label="Loading programme details">
+            <Skeleton className="h-4 w-4/5" />
+            <Skeleton className="h-10 w-52 rounded-full" />
+          </div>
+        ) : <><p className="text-sm text-[var(--sea-ink-soft)]">
           {programme
             ? <>Current file: <strong className="text-[var(--sea-ink)]">{programme.name}</strong> · downloaded {settings?.programmeDownloads ?? 0} time(s). </>
             : 'No programme uploaded yet — guests registering via QR will not get a download until you upload one.'}
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <label className="demo-button cursor-pointer">
-            <Upload size={16} /> {programme ? 'Replace programme PDF' : 'Upload programme PDF'}
+          <Upload size={18} /> {programme ? 'Replace programme PDF' : 'Upload programme PDF'}
             <input
               type="file"
               accept="application/pdf,.pdf"
@@ -178,7 +187,7 @@ function SettingsPage() {
               Download current programme
             </a>
           ) : null}
-        </div>
+        </div></>}
       </section>
 
       <section className="demo-panel">
@@ -190,7 +199,7 @@ function SettingsPage() {
           The QR poster encodes <code>/checkin?e=&lt;token&gt;</code>. Regenerating invalidates old posters — re-print after regenerating.
         </p>
         <Button type="button" variant="outline" className="mt-3" onClick={() => void onRegenerateToken()}>
-          <RefreshCw size={16} /> Regenerate QR token
+          <Refresh size={18} /> Regenerate QR token
         </Button>
       </section>
     </main>

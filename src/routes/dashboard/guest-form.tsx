@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery } from 'convex/react'
-import { ArrowLeft, UserPlus } from 'lucide-react'
+import { ArrowLeft, UserPlus } from '../../components/icons'
 import { api } from '../../../convex/_generated/api'
 import { GuestFields, emptyGuestForm, type GuestFormValue } from '../../components/GuestForm'
-import { Button, Checkbox } from '../../components/ui'
-import { errorMessage, type AttendingFor, useAuth } from '../../lib/app'
+import { Button, Checkbox, Input, Select } from '../../components/ui'
+import { FormSkeleton, ListSkeleton, Skeleton } from '../../components/dashboard-ui'
+import { errorMessage, formatDateTime, formatMoney, type AttendingFor, useAuth } from '../../lib/app'
 
 export const Route = createFileRoute('/dashboard/guest-form')({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -21,25 +22,42 @@ type GuestRecord = {
   email?: string
   attendingFor: string
   relationship?: string
+  rsvpStatus?: 'PENDING' | 'CONFIRMED' | 'DECLINED'
+  mealPreference?: string
+  dietaryNotes?: string
+  accessibilityNeeds?: string
   partySize: number
   notes?: string
   groupIds: string[]
 }
 
 function GuestFormPage() {
-  const { token } = useAuth()
+  const { token, user } = useAuth()
+  const canManageGifts = user?.role === 'ADMIN' || user?.role === 'ORGANIZER'
+  const canManageGroups = canManageGifts
   const { guestId } = Route.useSearch()
   const navigate = useNavigate()
   const guests = useQuery(api.guests.listGuests, token ? { token } : 'skip') as GuestRecord[] | undefined
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const groups = useQuery(api.groups.listGroups, token ? { token } : 'skip') as any[] | undefined
+  const groups = useQuery(api.groups.listGroups, token && canManageGroups ? { token } : 'skip') as any[] | undefined
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const giftContext = useQuery(
+    api.gifts.getGuestGiftContext,
+    token && guestId && canManageGifts ? { token, guestId: guestId as never } : 'skip',
+  ) as any
   const createGuest = useMutation(api.guests.createGuest)
   const updateGuest = useMutation(api.guests.updateGuest)
+  const linkGiftToGuest = useMutation(api.gifts.linkGiftToGuest)
 
   const [form, setForm] = useState<GuestFormValue>(emptyGuestForm)
   const [groupIds, setGroupIds] = useState<string[]>([])
+  const [rsvpStatus, setRsvpStatus] = useState<'PENDING' | 'CONFIRMED' | 'DECLINED'>('PENDING')
+  const [mealPreference, setMealPreference] = useState('')
+  const [dietaryNotes, setDietaryNotes] = useState('')
+  const [accessibilityNeeds, setAccessibilityNeeds] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [linkingGiftId, setLinkingGiftId] = useState<string | null>(null)
 
   const guest = guestId ? guests?.find((item) => item._id === guestId) : undefined
 
@@ -56,9 +74,17 @@ function GuestFormPage() {
         notes: guest.notes ?? '',
       })
       setGroupIds(guest.groupIds)
+      setRsvpStatus(guest.rsvpStatus ?? 'PENDING')
+      setMealPreference(guest.mealPreference ?? '')
+      setDietaryNotes(guest.dietaryNotes ?? '')
+      setAccessibilityNeeds(guest.accessibilityNeeds ?? '')
     } else {
       setForm(emptyGuestForm)
       setGroupIds([])
+      setRsvpStatus('PENDING')
+      setMealPreference('')
+      setDietaryNotes('')
+      setAccessibilityNeeds('')
     }
     setError(null)
   }, [guestId, guest])
@@ -66,6 +92,11 @@ function GuestFormPage() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     if (!token) return
+    const attendingFor = form.attendingFor
+    if (!attendingFor) {
+      setError('Choose who this guest is here for.')
+      return
+    }
     setError(null)
     setBusy(true)
     const payload = {
@@ -73,11 +104,15 @@ function GuestFormPage() {
       fullName: form.fullName,
       phone: form.phone,
       email: form.email || undefined,
-      attendingFor: form.attendingFor,
-      relationship: form.relationship || undefined,
+      attendingFor,
+      relationship: form.relationship && form.relationship !== 'Other' ? form.relationship : undefined,
       partySize: form.partySize,
       notes: form.notes || undefined,
-      groupIds: groupIds as never[],
+      groupIds: (canManageGroups ? groupIds : guest?.groupIds ?? []) as never[],
+      rsvpStatus,
+      mealPreference: mealPreference || undefined,
+      dietaryNotes: dietaryNotes || undefined,
+      accessibilityNeeds: accessibilityNeeds || undefined,
     }
 
     try {
@@ -94,7 +129,20 @@ function GuestFormPage() {
     }
   }
 
-  if (guestId && !guests) return <p className="text-[var(--sea-ink-soft)]">Loading guest…</p>
+  async function onLinkGift(giftId: string) {
+    if (!token || !guest) return
+    setError(null)
+    setLinkingGiftId(giftId)
+    try {
+      await linkGiftToGuest({ token, guestId: guest._id as never, giftId: giftId as never })
+    } catch (cause) {
+      setError(errorMessage(cause))
+    } finally {
+      setLinkingGiftId(null)
+    }
+  }
+
+  if (guestId && !guests) return <FormSkeleton fields={8} />
   if (guestId && guests && !guest) {
     return (
       <main className="demo-panel">
@@ -118,9 +166,29 @@ function GuestFormPage() {
 
       <form onSubmit={onSubmit} className="demo-panel">
         <GuestFields value={form} onChange={setForm} />
-        {groups && groups.length > 0 ? (
-          <fieldset className="mt-5 border-0 p-0">
-            <legend className="mb-2 text-sm font-bold text-[#16294d]">Guest groups</legend>
+        <section className="mt-6 border-t border-[var(--line)] pt-5">
+          <h2 className="demo-section-title mb-4">RSVP &amp; guest needs</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block"><span className="mb-1.5 block text-sm font-bold">Attendance</span><Select value={rsvpStatus} onChange={(value) => setRsvpStatus(value as typeof rsvpStatus)} options={[{ value: 'PENDING', label: 'Awaiting RSVP' }, { value: 'CONFIRMED', label: 'Confirmed' }, { value: 'DECLINED', label: 'Declined' }]} /></label>
+            <label className="block"><span className="mb-1.5 block text-sm font-bold">Meal preference</span><Input value={mealPreference} onChange={(event) => setMealPreference(event.target.value)} placeholder="Menu choice or meal name" /></label>
+            <label className="block"><span className="mb-1.5 block text-sm font-bold">Dietary requirements</span><Input value={dietaryNotes} onChange={(event) => setDietaryNotes(event.target.value)} placeholder="Allergies, vegetarian, halal…" /></label>
+            <label className="block"><span className="mb-1.5 block text-sm font-bold">Accessibility needs</span><Input value={accessibilityNeeds} onChange={(event) => setAccessibilityNeeds(event.target.value)} placeholder="Step-free access, hearing support…" /></label>
+          </div>
+        </section>
+        {canManageGroups ? <fieldset className="mt-5 border-0 p-0">
+          <legend className="mb-1 text-sm font-bold text-[#16294d]">Guest groups</legend>
+          <p className="mb-3 text-sm text-[var(--sea-ink-soft)]">
+            Groups organize guests for coordination and group messages. QR registrations start ungrouped; you can assign their groups here later.
+          </p>
+          {!groups ? (
+            <div className="flex flex-wrap gap-4" aria-busy="true" aria-label="Loading group options">
+              {Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-5 w-28 rounded-md" />)}
+            </div>
+          ) : groups.length === 0 ? (
+            <p className="text-sm text-[var(--sea-ink-soft)]">
+              No groups yet. <Link to="/dashboard/groups" className="font-semibold">Create a group</Link> to organize guests.
+            </p>
+          ) : (
             <div className="flex flex-wrap gap-x-5 gap-y-3">
               {groups.map((group) => (
                 <Checkbox
@@ -133,7 +201,63 @@ function GuestFormPage() {
                 />
               ))}
             </div>
-          </fieldset>
+          )}
+        </fieldset> : null}
+        {guest && canManageGifts ? (
+          <section className="mt-6 border-t border-[var(--line)] pt-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="m-0 text-base font-bold">Gifts connected to this guest</h2>
+                <p className="mt-1 text-sm text-[var(--sea-ink-soft)]">
+                  Gifts can be recorded before someone registers, then linked here when their guest record is added.
+                </p>
+              </div>
+              <Link
+                to="/dashboard/gift-form"
+                search={{ giftId: undefined, guestId: guest._id }}
+                className="demo-button demo-button-secondary no-underline"
+              >
+                Record a gift
+              </Link>
+            </div>
+            {!giftContext ? (
+              <ListSkeleton count={2} />
+            ) : (
+              <div className="space-y-3">
+                {giftContext.linked.length === 0 ? (
+                  <p className="text-sm text-[var(--sea-ink-soft)]">No gifts are linked to this guest yet.</p>
+                ) : (
+                  giftContext.linked.map((gift: any) => (
+                    <div key={gift._id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-white/70 px-3 py-2.5">
+                      <div>
+                        <strong>{gift.description}</strong>
+                        <span className="ml-2 text-sm text-[var(--sea-ink-soft)]">from {gift.donorName} · for {gift.recipient === 'BRIDE' ? 'the bride' : gift.recipient === 'GROOM' ? 'the groom' : gift.recipient === 'BOTH' ? 'both' : 'recipient not specified'} · {formatDateTime(gift.receivedAt)}</span>
+                      </div>
+                      <span className="demo-pill">
+                        {gift.category === 'CASH' ? formatMoney(gift.amount ?? 0, gift.currency ?? 'GHS') : gift.category}
+                      </span>
+                    </div>
+                  ))
+                )}
+                {giftContext.possibleMatches.length > 0 ? (
+                  <div className="rounded-xl border border-[#a8861a]/30 bg-[#c9a227]/10 p-3">
+                    <h3 className="m-0 text-sm font-bold">Unlinked gifts with this donor name</h3>
+                    <p className="mt-1 text-xs text-[var(--sea-ink-soft)]">These are name matches for review. Link only gifts from this person.</p>
+                    <div className="mt-2 space-y-2">
+                      {giftContext.possibleMatches.map((gift: any) => (
+                        <div key={gift._id} className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-sm">{gift.donorName} · {gift.description}</span>
+                          <Button type="button" variant="outline" className="!px-3 !py-1.5" disabled={linkingGiftId === gift._id} onClick={() => void onLinkGift(gift._id)}>
+                            {linkingGiftId === gift._id ? 'Linking…' : 'Link to this guest'}
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            )}
+          </section>
         ) : null}
         {error ? <div className="demo-alert demo-alert-danger mt-5">{error}</div> : null}
         <div className="mt-6 flex flex-wrap gap-2">

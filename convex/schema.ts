@@ -13,7 +13,18 @@ export const attendingFor = v.union(
 
 export const guestSource = v.union(v.literal('QR_SCAN'), v.literal('MANUAL'))
 
-export const userRole = v.union(v.literal('ADMIN'), v.literal('HELPER'))
+export const userRole = v.union(
+  v.literal('ADMIN'),
+  v.literal('ORGANIZER'),
+  v.literal('REGISTRAR'),
+  // Retained for existing accounts; the application treats HELPER as REGISTRAR.
+  v.literal('HELPER'),
+)
+export const assignableUserRole = v.union(
+  v.literal('ADMIN'),
+  v.literal('ORGANIZER'),
+  v.literal('REGISTRAR'),
+)
 
 export const giftCategory = v.union(
   v.literal('CASH'),
@@ -21,10 +32,53 @@ export const giftCategory = v.union(
   v.literal('OTHER'),
 )
 
+export const giftRecipient = v.union(v.literal('BRIDE'), v.literal('GROOM'), v.literal('BOTH'))
+export const giftDonorType = v.union(v.literal('INDIVIDUAL'), v.literal('ORGANIZATION'))
+
 export const recipientStatus = v.union(
   v.literal('SENT'),
   v.literal('MOCK'),
   v.literal('FAILED'),
+)
+
+export const vendorCategory = v.union(
+  v.literal('VENUE'),
+  v.literal('CATERING'),
+  v.literal('CAKE'),
+  v.literal('PHOTOGRAPHY'),
+  v.literal('VIDEOGRAPHY'),
+  v.literal('DECOR'),
+  v.literal('FLORIST'),
+  v.literal('MUSIC'),
+  v.literal('ATTIRE'),
+  v.literal('TRANSPORT'),
+  v.literal('RENTALS'),
+  v.literal('BEAUTY'),
+  v.literal('OTHER'),
+)
+
+export const vendorStatus = v.union(
+  v.literal('LEAD'),
+  v.literal('CONTACTED'),
+  v.literal('QUOTED'),
+  v.literal('BOOKED'),
+  v.literal('PAID'),
+  v.literal('CANCELLED'),
+)
+
+export const plannerTaskStatus = v.union(
+  v.literal('TODO'), v.literal('IN_PROGRESS'), v.literal('DONE'),
+)
+export const plannerTaskPriority = v.union(
+  v.literal('LOW'), v.literal('NORMAL'), v.literal('HIGH'),
+)
+export const budgetCategory = v.union(
+  v.literal('VENUE'), v.literal('CATERING'), v.literal('CAKE'), v.literal('ATTIRE'),
+  v.literal('DECOR'), v.literal('PHOTO_VIDEO'), v.literal('MUSIC'), v.literal('FLOWERS'),
+  v.literal('TRANSPORT'), v.literal('STATIONERY'), v.literal('RENTALS'), v.literal('OTHER'),
+)
+export const guestRsvpStatus = v.union(
+  v.literal('PENDING'), v.literal('CONFIRMED'), v.literal('DECLINED'),
 )
 
 export default defineSchema({
@@ -58,6 +112,94 @@ export default defineSchema({
     programmeDownloads: v.number(),
   }),
 
+  vendors: defineTable({
+    name: v.string(),
+    category: vendorCategory,
+    contactName: v.optional(v.string()),
+    phone: v.optional(v.string()),
+    email: v.optional(v.string()),
+    website: v.optional(v.string()),
+    status: vendorStatus,
+    quoteAmount: v.optional(v.number()),
+    currency: v.optional(v.string()),
+    dueDate: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    createdByUserId: v.id('users'),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index('by_category', ['category']).index('by_status', ['status']).index('by_createdAt', ['createdAt']),
+
+  plannerTasks: defineTable({
+    title: v.string(),
+    details: v.optional(v.string()),
+    status: plannerTaskStatus,
+    priority: plannerTaskPriority,
+    dueDate: v.optional(v.string()),
+    assignedToUserId: v.optional(v.id('users')),
+    vendorId: v.optional(v.id('vendors')),
+    eventMomentId: v.optional(v.id('runOfShow')),
+    createdByUserId: v.id('users'),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index('by_status', ['status']).index('by_dueDate', ['dueDate']).index('by_updatedAt', ['updatedAt']).index('by_eventMoment', ['eventMomentId']),
+
+  runOfShow: defineTable({
+    title: v.string(),
+    startTime: v.string(),
+    endTime: v.optional(v.string()),
+    location: v.optional(v.string()),
+    details: v.optional(v.string()),
+    vendorId: v.optional(v.id('vendors')),
+    assignedToUserId: v.optional(v.id('users')),
+    createdByUserId: v.id('users'),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index('by_startTime', ['startTime']).index('by_updatedAt', ['updatedAt']),
+
+  budgetItems: defineTable({
+    name: v.string(),
+    category: budgetCategory,
+    estimatedAmount: v.number(),
+    currency: v.string(),
+    vendorId: v.optional(v.id('vendors')),
+    notes: v.optional(v.string()),
+    createdByUserId: v.id('users'),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index('by_category', ['category']).index('by_createdAt', ['createdAt']),
+
+  budgetPayments: defineTable({
+    budgetItemId: v.id('budgetItems'),
+    amount: v.number(),
+    currency: v.string(),
+    paymentDate: v.string(),
+    method: v.optional(v.string()),
+    reference: v.optional(v.string()),
+    recordedByUserId: v.id('users'),
+    createdAt: v.number(),
+  }).index('by_budgetItem', ['budgetItemId']).index('by_paymentDate', ['paymentDate']),
+
+  cakeBriefs: defineTable({
+    vendorId: v.optional(v.id('vendors')),
+    servings: v.number(),
+    tierCount: v.number(),
+    flavors: v.array(v.string()),
+    filling: v.optional(v.string()),
+    icingStyle: v.optional(v.string()),
+    colorPalette: v.optional(v.string()),
+    allergenNotes: v.optional(v.string()),
+    cakeMessage: v.optional(v.string()),
+    designNotes: v.optional(v.string()),
+    deliveryDate: v.optional(v.string()),
+    deliveryTime: v.optional(v.string()),
+    deliveryLocation: v.optional(v.string()),
+    setupContact: v.optional(v.string()),
+    quoteAmount: v.optional(v.number()),
+    currency: v.optional(v.string()),
+    updatedByUserId: v.id('users'),
+    updatedAt: v.number(),
+  }).index('by_updatedAt', ['updatedAt']),
+
   groups: defineTable({
     name: v.string(),
     description: v.optional(v.string()),
@@ -71,6 +213,14 @@ export default defineSchema({
     email: v.optional(v.string()),
     attendingFor,
     relationship: v.optional(v.string()),
+    rsvpStatus: v.optional(guestRsvpStatus),
+    mealPreference: v.optional(v.string()),
+    dietaryNotes: v.optional(v.string()),
+    accessibilityNeeds: v.optional(v.string()),
+    // Retain previously saved values while the guest category fields are no longer collected.
+    category: v.optional(v.string()),
+    subcategory: v.optional(v.string()),
+    furtherSubCategory: v.optional(v.string()),
     partySize: v.number(),
     notes: v.optional(v.string()),
     source: guestSource,
@@ -79,11 +229,33 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index('by_phone', ['phone'])
+    .index('by_rsvpStatus', ['rsvpStatus'])
     .index('by_createdAt', ['createdAt']),
+
+  seatingTables: defineTable({
+    name: v.string(),
+    capacity: v.number(),
+    location: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index('by_createdAt', ['createdAt']),
+
+  guestSeating: defineTable({
+    guestId: v.id('guests'),
+    tableId: v.id('seatingTables'),
+    seatLabel: v.optional(v.string()),
+    assignedAt: v.number(),
+  }).index('by_guest', ['guestId']).index('by_table', ['tableId']),
 
   gifts: defineTable({
     donorName: v.string(),
+    // Optional for gifts recorded before donor type/contact tracking was added.
+    donorType: v.optional(giftDonorType),
+    donorPhone: v.optional(v.string()),
     guestId: v.optional(v.id('guests')),
+    // Optional for gifts recorded before recipient tracking was added.
+    recipient: v.optional(giftRecipient),
     category: giftCategory,
     description: v.string(),
     amount: v.optional(v.number()),
@@ -91,11 +263,15 @@ export default defineSchema({
     notes: v.optional(v.string()),
     receivedByUserId: v.optional(v.id('users')),
     receivedAt: v.number(),
-  }).index('by_receivedAt', ['receivedAt']),
+  })
+    .index('by_receivedAt', ['receivedAt'])
+    .index('by_guest', ['guestId']),
 
   messageCampaigns: defineTable({
     title: v.string(),
     body: v.string(),
+    recipientScope: v.optional(v.union(v.literal('ALL'), v.literal('GROUP'), v.literal('SELECTED'), v.literal('RSVP'))),
+    rsvpStatus: v.optional(guestRsvpStatus),
     senderId: v.optional(v.string()),
     status: v.union(
       v.literal('SENDING'),

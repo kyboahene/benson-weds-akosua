@@ -14,15 +14,21 @@ import { Route as CheckinRouteImport } from './routes/checkin'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
+import { Route as DashboardBudgetRouteImport } from './routes/dashboard/budget'
+import { Route as DashboardCakeRouteImport } from './routes/dashboard/cake'
 import { Route as DashboardGiftFormRouteImport } from './routes/dashboard/gift-form'
 import { Route as DashboardGiftsRouteImport } from './routes/dashboard/gifts'
 import { Route as DashboardGroupsRouteImport } from './routes/dashboard/groups'
 import { Route as DashboardGuestFormRouteImport } from './routes/dashboard/guest-form'
+import { Route as DashboardGuestLogisticsRouteImport } from './routes/dashboard/guest-logistics'
 import { Route as DashboardGuestsRouteImport } from './routes/dashboard/guests'
+import { Route as DashboardMessageFormRouteImport } from './routes/dashboard/message-form'
 import { Route as DashboardMessagesRouteImport } from './routes/dashboard/messages'
+import { Route as DashboardPlanningRouteImport } from './routes/dashboard/planning'
 import { Route as DashboardQrRouteImport } from './routes/dashboard/qr'
 import { Route as DashboardSettingsRouteImport } from './routes/dashboard/settings'
 import { Route as DashboardUsersRouteImport } from './routes/dashboard/users'
+import { Route as DashboardVendorsRouteImport } from './routes/dashboard/vendors'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -49,6 +55,16 @@ const DashboardIndexRoute = DashboardIndexRouteImport.update({
   path: '/',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardBudgetRoute = DashboardBudgetRouteImport.update({
+  id: '/budget',
+  path: '/budget',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardCakeRoute = DashboardCakeRouteImport.update({
+  id: '/cake',
+  path: '/cake',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardGiftFormRoute = DashboardGiftFormRouteImport.update({
   id: '/gift-form',
   path: '/gift-form',
@@ -69,14 +85,29 @@ const DashboardGuestFormRoute = DashboardGuestFormRouteImport.update({
   path: '/guest-form',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardGuestLogisticsRoute = DashboardGuestLogisticsRouteImport.update({
+  id: '/guest-logistics',
+  path: '/guest-logistics',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardGuestsRoute = DashboardGuestsRouteImport.update({
   id: '/guests',
   path: '/guests',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardMessageFormRoute = DashboardMessageFormRouteImport.update({
+  id: '/message-form',
+  path: '/message-form',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardMessagesRoute = DashboardMessagesRouteImport.update({
   id: '/messages',
   path: '/messages',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardPlanningRoute = DashboardPlanningRouteImport.update({
+  id: '/planning',
+  path: '/planning',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardQrRoute = DashboardQrRouteImport.update({
@@ -94,36 +125,53 @@ const DashboardUsersRoute = DashboardUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardVendorsRoute = DashboardVendorsRouteImport.update({
+  id: '/vendors',
+  path: '/vendors',
+  getParentRoute: () => DashboardRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/checkin': typeof CheckinRoute
   '/dashboard': typeof DashboardRouteWithChildren
   '/login': typeof LoginRoute
+  '/dashboard/budget': typeof DashboardBudgetRoute
+  '/dashboard/cake': typeof DashboardCakeRoute
   '/dashboard/gift-form': typeof DashboardGiftFormRoute
   '/dashboard/gifts': typeof DashboardGiftsRoute
   '/dashboard/groups': typeof DashboardGroupsRoute
   '/dashboard/guest-form': typeof DashboardGuestFormRoute
+  '/dashboard/guest-logistics': typeof DashboardGuestLogisticsRoute
   '/dashboard/guests': typeof DashboardGuestsRoute
+  '/dashboard/message-form': typeof DashboardMessageFormRoute
   '/dashboard/messages': typeof DashboardMessagesRoute
+  '/dashboard/planning': typeof DashboardPlanningRoute
   '/dashboard/qr': typeof DashboardQrRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/users': typeof DashboardUsersRoute
+  '/dashboard/vendors': typeof DashboardVendorsRoute
   '/dashboard/': typeof DashboardIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/checkin': typeof CheckinRoute
   '/login': typeof LoginRoute
+  '/dashboard/budget': typeof DashboardBudgetRoute
+  '/dashboard/cake': typeof DashboardCakeRoute
   '/dashboard/gift-form': typeof DashboardGiftFormRoute
   '/dashboard/gifts': typeof DashboardGiftsRoute
   '/dashboard/groups': typeof DashboardGroupsRoute
   '/dashboard/guest-form': typeof DashboardGuestFormRoute
+  '/dashboard/guest-logistics': typeof DashboardGuestLogisticsRoute
   '/dashboard/guests': typeof DashboardGuestsRoute
+  '/dashboard/message-form': typeof DashboardMessageFormRoute
   '/dashboard/messages': typeof DashboardMessagesRoute
+  '/dashboard/planning': typeof DashboardPlanningRoute
   '/dashboard/qr': typeof DashboardQrRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/users': typeof DashboardUsersRoute
+  '/dashboard/vendors': typeof DashboardVendorsRoute
   '/dashboard': typeof DashboardIndexRoute
 }
 export interface FileRoutesById {
@@ -132,15 +180,21 @@ export interface FileRoutesById {
   '/checkin': typeof CheckinRoute
   '/dashboard': typeof DashboardRouteWithChildren
   '/login': typeof LoginRoute
+  '/dashboard/budget': typeof DashboardBudgetRoute
+  '/dashboard/cake': typeof DashboardCakeRoute
   '/dashboard/gift-form': typeof DashboardGiftFormRoute
   '/dashboard/gifts': typeof DashboardGiftsRoute
   '/dashboard/groups': typeof DashboardGroupsRoute
   '/dashboard/guest-form': typeof DashboardGuestFormRoute
+  '/dashboard/guest-logistics': typeof DashboardGuestLogisticsRoute
   '/dashboard/guests': typeof DashboardGuestsRoute
+  '/dashboard/message-form': typeof DashboardMessageFormRoute
   '/dashboard/messages': typeof DashboardMessagesRoute
+  '/dashboard/planning': typeof DashboardPlanningRoute
   '/dashboard/qr': typeof DashboardQrRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/users': typeof DashboardUsersRoute
+  '/dashboard/vendors': typeof DashboardVendorsRoute
   '/dashboard/': typeof DashboardIndexRoute
 }
 export interface FileRouteTypes {
@@ -150,30 +204,42 @@ export interface FileRouteTypes {
     | '/checkin'
     | '/dashboard'
     | '/login'
+    | '/dashboard/budget'
+    | '/dashboard/cake'
     | '/dashboard/gift-form'
     | '/dashboard/gifts'
     | '/dashboard/groups'
     | '/dashboard/guest-form'
+    | '/dashboard/guest-logistics'
     | '/dashboard/guests'
+    | '/dashboard/message-form'
     | '/dashboard/messages'
+    | '/dashboard/planning'
     | '/dashboard/qr'
     | '/dashboard/settings'
     | '/dashboard/users'
+    | '/dashboard/vendors'
     | '/dashboard/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/checkin'
     | '/login'
+    | '/dashboard/budget'
+    | '/dashboard/cake'
     | '/dashboard/gift-form'
     | '/dashboard/gifts'
     | '/dashboard/groups'
     | '/dashboard/guest-form'
+    | '/dashboard/guest-logistics'
     | '/dashboard/guests'
+    | '/dashboard/message-form'
     | '/dashboard/messages'
+    | '/dashboard/planning'
     | '/dashboard/qr'
     | '/dashboard/settings'
     | '/dashboard/users'
+    | '/dashboard/vendors'
     | '/dashboard'
   id:
     | '__root__'
@@ -181,15 +247,21 @@ export interface FileRouteTypes {
     | '/checkin'
     | '/dashboard'
     | '/login'
+    | '/dashboard/budget'
+    | '/dashboard/cake'
     | '/dashboard/gift-form'
     | '/dashboard/gifts'
     | '/dashboard/groups'
     | '/dashboard/guest-form'
+    | '/dashboard/guest-logistics'
     | '/dashboard/guests'
+    | '/dashboard/message-form'
     | '/dashboard/messages'
+    | '/dashboard/planning'
     | '/dashboard/qr'
     | '/dashboard/settings'
     | '/dashboard/users'
+    | '/dashboard/vendors'
     | '/dashboard/'
   fileRoutesById: FileRoutesById
 }
@@ -237,6 +309,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardIndexRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/budget': {
+      id: '/dashboard/budget'
+      path: '/budget'
+      fullPath: '/dashboard/budget'
+      preLoaderRoute: typeof DashboardBudgetRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/cake': {
+      id: '/dashboard/cake'
+      path: '/cake'
+      fullPath: '/dashboard/cake'
+      preLoaderRoute: typeof DashboardCakeRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/gift-form': {
       id: '/dashboard/gift-form'
       path: '/gift-form'
@@ -265,6 +351,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardGuestFormRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/guest-logistics': {
+      id: '/dashboard/guest-logistics'
+      path: '/guest-logistics'
+      fullPath: '/dashboard/guest-logistics'
+      preLoaderRoute: typeof DashboardGuestLogisticsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/guests': {
       id: '/dashboard/guests'
       path: '/guests'
@@ -272,11 +365,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardGuestsRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/message-form': {
+      id: '/dashboard/message-form'
+      path: '/message-form'
+      fullPath: '/dashboard/message-form'
+      preLoaderRoute: typeof DashboardMessageFormRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/messages': {
       id: '/dashboard/messages'
       path: '/messages'
       fullPath: '/dashboard/messages'
       preLoaderRoute: typeof DashboardMessagesRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/planning': {
+      id: '/dashboard/planning'
+      path: '/planning'
+      fullPath: '/dashboard/planning'
+      preLoaderRoute: typeof DashboardPlanningRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/qr': {
@@ -300,32 +407,51 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardUsersRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/vendors': {
+      id: '/dashboard/vendors'
+      path: '/vendors'
+      fullPath: '/dashboard/vendors'
+      preLoaderRoute: typeof DashboardVendorsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
   }
 }
 
 interface DashboardRouteChildren {
+  DashboardBudgetRoute: typeof DashboardBudgetRoute
+  DashboardCakeRoute: typeof DashboardCakeRoute
   DashboardGiftFormRoute: typeof DashboardGiftFormRoute
   DashboardGiftsRoute: typeof DashboardGiftsRoute
   DashboardGroupsRoute: typeof DashboardGroupsRoute
   DashboardGuestFormRoute: typeof DashboardGuestFormRoute
+  DashboardGuestLogisticsRoute: typeof DashboardGuestLogisticsRoute
   DashboardGuestsRoute: typeof DashboardGuestsRoute
+  DashboardMessageFormRoute: typeof DashboardMessageFormRoute
   DashboardMessagesRoute: typeof DashboardMessagesRoute
+  DashboardPlanningRoute: typeof DashboardPlanningRoute
   DashboardQrRoute: typeof DashboardQrRoute
   DashboardSettingsRoute: typeof DashboardSettingsRoute
   DashboardUsersRoute: typeof DashboardUsersRoute
+  DashboardVendorsRoute: typeof DashboardVendorsRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
 }
 
 const DashboardRouteChildren: DashboardRouteChildren = {
+  DashboardBudgetRoute: DashboardBudgetRoute,
+  DashboardCakeRoute: DashboardCakeRoute,
   DashboardGiftFormRoute: DashboardGiftFormRoute,
   DashboardGiftsRoute: DashboardGiftsRoute,
   DashboardGroupsRoute: DashboardGroupsRoute,
   DashboardGuestFormRoute: DashboardGuestFormRoute,
+  DashboardGuestLogisticsRoute: DashboardGuestLogisticsRoute,
   DashboardGuestsRoute: DashboardGuestsRoute,
+  DashboardMessageFormRoute: DashboardMessageFormRoute,
   DashboardMessagesRoute: DashboardMessagesRoute,
+  DashboardPlanningRoute: DashboardPlanningRoute,
   DashboardQrRoute: DashboardQrRoute,
   DashboardSettingsRoute: DashboardSettingsRoute,
   DashboardUsersRoute: DashboardUsersRoute,
+  DashboardVendorsRoute: DashboardVendorsRoute,
   DashboardIndexRoute: DashboardIndexRoute,
 }
 

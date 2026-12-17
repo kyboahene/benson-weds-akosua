@@ -29,9 +29,9 @@ function LoginPage() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
-      {/* Invitation side */}
+      {/* Couple photo */}
       <div className="relative hidden overflow-hidden lg:block">
-        <img src="/invitation.jpg" alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover object-top" />
+        <img src="/couple.jpg" alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover object-[50%_45%]" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#0d2247]/85 via-transparent to-[#0d2247]/30" />
         <div className="absolute bottom-10 left-10 right-10 text-white">
           <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-[#e8c766]">10 · 01 · 2027</p>

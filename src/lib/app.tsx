@@ -21,7 +21,7 @@ export type AuthUser = {
   _id: string
   name: string
   email: string
-  role: 'ADMIN' | 'HELPER'
+  role: 'ADMIN' | 'ORGANIZER' | 'REGISTRAR' | 'HELPER'
   isActive: boolean
   createdAt: number
 }
@@ -112,17 +112,22 @@ export function useAuth(): AuthState {
 export const ATTENDING_FOR_OPTIONS = [
   { value: 'BRIDE', label: "Here for the Bride" },
   { value: 'GROOM', label: "Here for the Groom" },
-  { value: 'BOTH', label: 'Here for the Couple' },
   { value: 'BRIDE_FAMILY', label: "Bride's Family" },
   { value: 'GROOM_FAMILY', label: "Groom's Family" },
-  { value: 'FRIEND', label: 'Friend' },
-  { value: 'OTHER', label: 'Other relative / guest' },
 ] as const
 
-export type AttendingFor = (typeof ATTENDING_FOR_OPTIONS)[number]['value']
+export type AttendingFor = 'BRIDE' | 'GROOM' | 'BOTH' | 'BRIDE_FAMILY' | 'GROOM_FAMILY' | 'FRIEND' | 'OTHER'
+
+const LEGACY_ATTENDING_FOR_LABELS: Partial<Record<AttendingFor, string>> = {
+  BOTH: 'Here for the Couple',
+  FRIEND: 'Friend',
+  OTHER: 'Other relative / guest',
+}
 
 export function attendingForLabel(value: string): string {
-  return ATTENDING_FOR_OPTIONS.find((o) => o.value === value)?.label ?? value
+  return ATTENDING_FOR_OPTIONS.find((o) => o.value === value)?.label
+    ?? LEGACY_ATTENDING_FOR_LABELS[value as AttendingFor]
+    ?? value
 }
 
 export function formatDateTime(ts: number): string {

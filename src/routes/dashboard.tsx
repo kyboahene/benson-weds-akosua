@@ -1,17 +1,9 @@
 import { useState } from 'react'
-import { Link, Navigate, Outlet, createFileRoute } from '@tanstack/react-router'
-import {
-  Gift,
-  Home,
-  LogOut,
-  MessageSquareText,
-  QrCode,
-  Settings as SettingsIcon,
-  Tags,
-  UserPlus,
-  Users,
-} from 'lucide-react'
+import { Link, Navigate, Outlet, createFileRoute, useRouterState } from '@tanstack/react-router'
 import { useAuth } from '../lib/app'
+import { canAccessDashboardPath, roleLabel } from '../lib/permissions'
+import { DashboardBrandLoader } from '../components/dashboard-ui'
+import { Cake, Calendar, Gift, Home, Logout, MapPoint, Messages, QrCode, Settings, Tag, UserPlus, Users, Vendors, Wallet } from '../components/icons'
 import { Button, Modal } from '../components/ui'
 
 export const Route = createFileRoute('/dashboard')({ component: DashboardLayout })
@@ -20,27 +12,31 @@ const NAV = [
   { to: '/dashboard', label: 'Overview', icon: Home, exact: true },
   { to: '/dashboard/guests', label: 'Guests', icon: Users },
   { to: '/dashboard/gifts', label: 'Gifts', icon: Gift },
-  { to: '/dashboard/groups', label: 'Groups', icon: Tags },
-  { to: '/dashboard/messages', label: 'SMS Messages', icon: MessageSquareText },
+  { to: '/dashboard/groups', label: 'Groups', icon: Tag },
+  { to: '/dashboard/vendors', label: 'Vendors', icon: Vendors },
+  { to: '/dashboard/planning', label: 'Planning', icon: Calendar },
+  { to: '/dashboard/budget', label: 'Budget', icon: Wallet },
+  { to: '/dashboard/cake', label: 'Cake & Design', icon: Cake },
+  { to: '/dashboard/guest-logistics', label: 'Guest logistics', icon: MapPoint },
+  { to: '/dashboard/messages', label: 'SMS Messages', icon: Messages },
   { to: '/dashboard/qr', label: 'QR Poster', icon: QrCode },
-  { to: '/dashboard/settings', label: 'Settings & Programme', icon: SettingsIcon, adminOnly: true },
-  { to: '/dashboard/users', label: 'Team Users', icon: UserPlus, adminOnly: true },
+  { to: '/dashboard/settings', label: 'Settings & Programme', icon: Settings },
+  { to: '/dashboard/users', label: 'Team Users', icon: UserPlus },
 ] as const
 
 function DashboardLayout() {
   const { token, user, ready, logout } = useAuth()
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
 
   if (!ready) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-[#0d2247] text-white/80">
-        Loading your dashboard…
-      </main>
-    )
+    return <DashboardBrandLoader />
   }
   if (!token || !user) return <Navigate to="/login" replace />
 
-  const navItems = NAV.filter((item) => !('adminOnly' in item) || !item.adminOnly || user.role === 'ADMIN')
+  if (!canAccessDashboardPath(user.role, pathname)) return <Navigate to="/dashboard" replace />
+
+  const navItems = NAV.filter((item) => canAccessDashboardPath(user.role, item.to))
 
   const navLink = (item: (typeof navItems)[number], mobile = false) =>
     mobile ? (
@@ -86,7 +82,7 @@ function DashboardLayout() {
             </div>
             <div className="min-w-0">
               <p className="truncate text-sm font-bold">{user.name}</p>
-              <p className="text-xs uppercase tracking-wide text-[#e8c766]">{user.role}</p>
+              <p className="text-xs uppercase tracking-wide text-[#e8c766]">{roleLabel(user.role)}</p>
             </div>
           </div>
           <button
@@ -94,7 +90,7 @@ function DashboardLayout() {
             onClick={() => setShowLogoutConfirm(true)}
             className="flex w-full cursor-pointer items-center gap-2 rounded-xl border border-white/15 px-3.5 py-2.5 text-sm font-semibold text-white/75 transition hover:border-[#c9a227] hover:text-white"
           >
-            <LogOut size={15} /> Log out
+            <Logout size={15} /> Log out
           </button>
         </div>
       </aside>
@@ -107,7 +103,7 @@ function DashboardLayout() {
             <p className="display-title font-semibold">Benson &amp; Yeboah</p>
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-[#c9a227]/20 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[#e8c766]">
-                {user.role}
+                {roleLabel(user.role)}
               </span>
               <button
                 type="button"
@@ -115,7 +111,7 @@ function DashboardLayout() {
                 onClick={() => setShowLogoutConfirm(true)}
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/20 text-white/80 transition hover:border-[#c9a227] hover:text-white"
               >
-                <LogOut size={15} />
+                <Logout size={17} />
               </button>
             </div>
           </div>

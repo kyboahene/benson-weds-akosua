@@ -7,7 +7,7 @@ import {
   query,
 } from './_generated/server'
 import { internal } from './_generated/api'
-import { userRole } from './schema'
+import { assignableUserRole, userRole } from './schema'
 import type { Doc, Id } from './_generated/dataModel'
 
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000
@@ -133,6 +133,18 @@ export async function requireAdmin(
   return user
 }
 
+/** Organizer work is available to organizers and admins, but not registrars. */
+export async function requireOrganizer(
+  ctx: { db: any },
+  token: string,
+): Promise<Doc<'users'>> {
+  const user = await requireUser(ctx, token)
+  if (user.role !== 'ADMIN' && user.role !== 'ORGANIZER') {
+    throw new Error('Organizer access is required for this page.')
+  }
+  return user
+}
+
 /** Log in with email + password. Returns a session token for the client to store. */
 export const login = action({
   args: { email: v.string(), password: v.string() },
@@ -171,14 +183,14 @@ export const logout = mutation({
   },
 })
 
-/** Admin: create an ADMIN or HELPER account. */
+/** Admin: create an ADMIN, ORGANIZER, or REGISTRAR account. */
 export const createUser = action({
   args: {
     token: v.string(),
     name: v.string(),
     email: v.string(),
     password: v.string(),
-    role: userRole,
+    role: assignableUserRole,
   },
   handler: async (ctx, args): Promise<{ id: Id<'users'> }> => {
     const caller = await ctx.runQuery(internal.auth.getUserByToken, {
@@ -258,6 +270,18 @@ export const setUserActive = mutation({
       throw new Error('You cannot deactivate your own account.')
     }
     await ctx.db.patch(userId, { isActive })
+    return true
+  },
+})
+
+export const setUserRole = mutation({
+  args: { token: v.string(), userId: v.id('users'), role: assignableUserRole },
+  handler: async (ctx, { token, userId, role }) => {
+    const caller = await requireAdmin(ctx, token)
+    if (caller._id === userId && role !== 'ADMIN') {
+      throw new Error('You cannot remove your own admin access.')
+    }
+    await ctx.db.patch(userId, { role })
     return true
   },
 })

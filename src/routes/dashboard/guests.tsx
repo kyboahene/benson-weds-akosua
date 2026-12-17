@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery } from 'convex/react'
-import { Pencil, Trash2, UserPlus } from 'lucide-react'
 import { api } from '../../../convex/_generated/api'
+import { Pagination, TableSkeleton, usePageSlice } from '../../components/dashboard-ui'
+import { Delete, Download, Edit, UserPlus } from '../../components/icons'
 import { Button, Input, Select } from '../../components/ui'
 
 import {
@@ -13,6 +14,7 @@ import {
   useAuth,
   type AttendingFor,
 } from '../../lib/app'
+import { downloadCsv } from '../../lib/csv'
 
 export const Route = createFileRoute('/dashboard/guests')({ component: GuestsPage })
 
@@ -23,6 +25,10 @@ type GuestRow = {
   email?: string
   attendingFor: string
   relationship?: string
+  rsvpStatus?: 'PENDING' | 'CONFIRMED' | 'DECLINED'
+  mealPreference?: string
+  dietaryNotes?: string
+  accessibilityNeeds?: string
   partySize: number
   notes?: string
   source: string
@@ -38,6 +44,7 @@ function GuestsPage() {
   const [sideFilter, setSideFilter] = useState<string>('ALL')
   const [sourceFilter, setSourceFilter] = useState<string>('ALL')
   const [groupFilter, setGroupFilter] = useState<string>('ALL')
+  const [rsvpFilter, setRsvpFilter] = useState<string>('ALL')
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const groups = useQuery(api.groups.listGroups, token ? { token } : 'skip') as any
@@ -51,6 +58,7 @@ function GuestsPage() {
           source:
             sourceFilter === 'ALL' ? undefined : (sourceFilter as 'QR_SCAN' | 'MANUAL'),
           groupId: groupFilter === 'ALL' ? undefined : (groupFilter as never),
+          rsvpStatus: rsvpFilter === 'ALL' ? undefined : (rsvpFilter as 'PENDING' | 'CONFIRMED' | 'DECLINED'),
         }
       : 'skip',
   ) as GuestRow[] | undefined
@@ -58,6 +66,12 @@ function GuestsPage() {
   const deleteGuest = useMutation(api.guests.deleteGuest)
 
   const [error, setError] = useState<string | null>(null)
+  const guestRows = guests ?? []
+  const { page, setPage, pageCount, pageSize, total, items: pageGuests } = usePageSlice(
+    guestRows,
+    10,
+    `${search}|${sideFilter}|${sourceFilter}|${groupFilter}|${rsvpFilter}`,
+  )
 
   const groupName = useMemo(() => {
     const map = new Map<string, string>()
@@ -74,21 +88,49 @@ function GuestsPage() {
     }
   }
 
+  function onExportCsv() {
+    const groupLabels = (guest: GuestRow) => guest.groupIds.map((id) => groupName.get(id)).filter(Boolean).join('; ')
+    downloadCsv(
+      'wedding-guests.csv',
+      ['Name', 'Phone', 'Email', 'Here for', 'RSVP', 'Relationship', 'Party size', 'Meal preference', 'Dietary requirements', 'Accessibility needs', 'Groups', 'Source', 'Registered at'],
+      guestRows.map((guest) => [
+        guest.fullName,
+        guest.phone,
+        guest.email,
+        attendingForLabel(guest.attendingFor),
+        guest.rsvpStatus ?? 'PENDING',
+        guest.relationship,
+        guest.partySize,
+        guest.mealPreference,
+        guest.dietaryNotes,
+        guest.accessibilityNeeds,
+        groupLabels(guest),
+        guest.source === 'QR_SCAN' ? 'QR scan' : 'Manual',
+        formatDateTime(guest.createdAt),
+      ]),
+    )
+  }
+
   return (
     <main>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="display-title mb-1 text-4xl font-semibold">Guests</h1>
         </div>
-        <Link to="/dashboard/guest-form" search={{ guestId: undefined }} className="demo-button no-underline hover:no-underline">
-          <UserPlus size={16} /> Add guest
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={onExportCsv} disabled={!guests || guestRows.length === 0}>
+            <Download size={18} /> Export CSV
+          </Button>
+          <Link to="/dashboard/guest-form" search={{ guestId: undefined }} className="demo-button no-underline hover:no-underline">
+            <UserPlus size={18} /> Add guest
+          </Link>
+        </div>
       </div>
 
       {error ? <div className="demo-alert demo-alert-danger mb-4">{error}</div> : null}
 
       <section className="demo-panel">
-        <div className="mb-4 grid gap-3 sm:grid-cols-4">
+        <div className="mb-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <Input
             placeholder="Search name, phone, email…"
             value={search}
@@ -119,10 +161,20 @@ function GuestsPage() {
               ...(groups ?? []).map((g: any) => ({ value: g._id, label: g.name })),
             ]}
           />
+          <Select
+            value={rsvpFilter}
+            onChange={setRsvpFilter}
+            options={[
+              { value: 'ALL', label: 'All RSVP states' },
+              { value: 'PENDING', label: 'Awaiting RSVP' },
+              { value: 'CONFIRMED', label: 'Confirmed' },
+              { value: 'DECLINED', label: 'Declined' },
+            ]}
+          />
         </div>
 
         {!guests ? (
-          <p className="text-[var(--sea-ink-soft)]">Loading guests…</p>
+          <TableSkeleton headers={['Guest', 'Here for', 'RSVP', 'Source', 'Groups', 'Registered', '']} rows={8} />
         ) : guests.length === 0 ? (
           <p className="text-[var(--sea-ink-soft)]">No guests match. New QR scans appear here instantly.</p>
         ) : (
@@ -132,6 +184,7 @@ function GuestsPage() {
                 <tr>
                   <th>Guest</th>
                   <th>Here for</th>
+                  <th>RSVP</th>
                   <th>Source</th>
                   <th>Groups</th>
                   <th>Registered</th>
@@ -139,7 +192,7 @@ function GuestsPage() {
                 </tr>
               </thead>
               <tbody>
-                {guests.map((g) => (
+                {pageGuests.map((g) => (
                   <tr key={g._id}>
                     <td>
                       <strong>{g.fullName}</strong>
@@ -150,22 +203,21 @@ function GuestsPage() {
                       </div>
                     </td>
                     <td>{attendingForLabel(g.attendingFor)}</td>
+                    <td><span className="demo-pill">{g.rsvpStatus === 'CONFIRMED' ? 'Confirmed' : g.rsvpStatus === 'DECLINED' ? 'Declined' : 'Awaiting'}</span></td>
                     <td><span className="demo-pill">{g.source === 'QR_SCAN' ? 'QR scan' : 'Manual'}</span></td>
                     <td className="text-sm">
                       {g.groupIds.map((id) => groupName.get(id)).filter(Boolean).join(', ') || '—'}
                     </td>
                     <td className="whitespace-nowrap text-sm">{formatDateTime(g.createdAt)}</td>
-                    <td>
-                      <div className="flex gap-1">
-                        <Link to="/dashboard/guest-form" search={{ guestId: g._id }} aria-label={`Edit ${g.fullName}`} className="demo-button demo-button-secondary !px-2.5 !py-1.5">
-                          <Pencil size={14} />
-                        </Link>
-                        {isAdmin ? (
-                          <Button type="button" variant="danger" className="!px-2.5 !py-1.5" onClick={() => void onDelete(g)} title="Delete (admin)">
-                            <Trash2 size={14} />
-                          </Button>
-                        ) : null}
-                      </div>
+                    <td className="whitespace-nowrap">
+                      <Link to="/dashboard/guest-form" search={{ guestId: g._id }} aria-label={`Edit ${g.fullName}`} title="Edit" className="icon-action">
+                        <Edit size={20} />
+                      </Link>
+                      {isAdmin ? (
+                        <button type="button" className="icon-action icon-action-danger" aria-label={`Delete ${g.fullName}`} title="Delete" onClick={() => void onDelete(g)}>
+                          <Delete size={20} />
+                        </button>
+                      ) : null}
                     </td>
                   </tr>
                 ))}
@@ -173,6 +225,7 @@ function GuestsPage() {
             </table>
           </div>
         )}
+        {guests && guests.length > 0 ? <Pagination page={page} pageCount={pageCount} total={total} pageSize={pageSize} onPageChange={setPage} /> : null}
       </section>
     </main>
   )

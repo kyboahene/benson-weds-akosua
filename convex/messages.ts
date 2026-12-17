@@ -2,7 +2,7 @@ import { v } from 'convex/values'
 import { internal } from './_generated/api'
 import { action, env, internalMutation, internalQuery, query } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
-import { requireUser } from './auth'
+import { requireOrganizer } from './auth'
 import { normalizePhoneForSms } from './guests'
 
 const MAX_RECIPIENTS = 500
@@ -13,7 +13,7 @@ export const getCaller = internalQuery({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
     try {
-      return await requireUser(ctx, token)
+      return await requireOrganizer(ctx, token)
     } catch {
       return null
     }
@@ -22,9 +22,10 @@ export const getCaller = internalQuery({
 
 export const getRecipientsForScope = internalQuery({
   args: {
-    scope: v.union(v.literal('ALL'), v.literal('GROUP'), v.literal('SELECTED')),
+    scope: v.union(v.literal('ALL'), v.literal('GROUP'), v.literal('SELECTED'), v.literal('RSVP')),
     groupId: v.optional(v.id('groups')),
     guestIds: v.optional(v.array(v.id('guests'))),
+    rsvpStatus: v.optional(v.union(v.literal('PENDING'), v.literal('CONFIRMED'), v.literal('DECLINED'))),
   },
   handler: async (ctx, args) => {
     let guests: Doc<'guests'>[] = []
@@ -38,6 +39,9 @@ export const getRecipientsForScope = internalQuery({
         const g = await ctx.db.get(id)
         if (g) guests.push(g)
       }
+    } else if (args.scope === 'RSVP' && args.rsvpStatus) {
+      const all = await ctx.db.query('guests').collect()
+      guests = all.filter((guest) => (guest.rsvpStatus ?? 'PENDING') === args.rsvpStatus)
     }
     return guests
       .filter((g) => g.phone.trim().length >= 7)
@@ -50,6 +54,8 @@ export const createCampaign = internalMutation({
   args: {
     title: v.string(),
     body: v.string(),
+    recipientScope: v.union(v.literal('ALL'), v.literal('GROUP'), v.literal('SELECTED'), v.literal('RSVP')),
+    rsvpStatus: v.optional(v.union(v.literal('PENDING'), v.literal('CONFIRMED'), v.literal('DECLINED'))),
     senderId: v.optional(v.string()),
     createdByUserId: v.id('users'),
     recipients: v.array(
@@ -64,6 +70,8 @@ export const createCampaign = internalMutation({
     const campaignId = await ctx.db.insert('messageCampaigns', {
       title: args.title,
       body: args.body,
+      recipientScope: args.recipientScope,
+      rsvpStatus: args.rsvpStatus,
       senderId: args.senderId,
       status: 'SENDING',
       recipientCount: args.recipients.length,
@@ -174,7 +182,7 @@ async function sendViaHubtel(args: {
 
 // ---- public API ---------------------------------------------------------------
 
-/** Send a campaign. Recipients: ALL guests, one GROUP, or SELECTED guest ids.
+/** Send a campaign. Recipients: ALL guests, one GROUP, an RSVP segment, or SELECTED guest ids.
  *  Uses `{name}` in the body for per-guest personalisation.
  *  Without HUBTEL_CLIENT_ID/SECRET set in Convex env, records are MOCK (no SMS leaves the system). */
 export const sendCampaign = action({
@@ -182,18 +190,21 @@ export const sendCampaign = action({
     token: v.string(),
     title: v.string(),
     body: v.string(),
-    scope: v.union(v.literal('ALL'), v.literal('GROUP'), v.literal('SELECTED')),
+    scope: v.union(v.literal('ALL'), v.literal('GROUP'), v.literal('SELECTED'), v.literal('RSVP')),
     groupId: v.optional(v.id('groups')),
     guestIds: v.optional(v.array(v.id('guests'))),
+    rsvpStatus: v.optional(v.union(v.literal('PENDING'), v.literal('CONFIRMED'), v.literal('DECLINED'))),
   },
   handler: async (ctx, args): Promise<{ campaignId: Id<'messageCampaigns'>; recipientCount: number; sentCount: number; mockCount: number; failedCount: number; mockMode: boolean }> => {
     const caller = await ctx.runQuery(internal.messages.getCaller, { token: args.token })
     if (!caller) throw new Error('Please log in.')
+    if (args.scope === 'RSVP' && !args.rsvpStatus) throw new Error('Choose an RSVP status for this audience.')
 
     const recipients = await ctx.runQuery(internal.messages.getRecipientsForScope, {
       scope: args.scope,
       groupId: args.groupId,
       guestIds: args.guestIds,
+      rsvpStatus: args.rsvpStatus,
     })
     if (recipients.length === 0) throw new Error('No recipients with a phone number.')
 
@@ -203,6 +214,8 @@ export const sendCampaign = action({
     const campaignId = await ctx.runMutation(internal.messages.createCampaign, {
       title: args.title,
       body: args.body,
+      recipientScope: args.scope,
+      rsvpStatus: args.rsvpStatus,
       senderId: from,
       createdByUserId: caller._id,
       recipients,
@@ -246,7 +259,7 @@ export const sendCampaign = action({
 export const listCampaigns = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
-    await requireUser(ctx, token)
+    await requireOrganizer(ctx, token)
     return await ctx.db.query('messageCampaigns').withIndex('by_createdAt').order('desc').collect()
   },
 })
@@ -254,7 +267,7 @@ export const listCampaigns = query({
 export const listRecipients = query({
   args: { token: v.string(), campaignId: v.id('messageCampaigns') },
   handler: async (ctx, { token, campaignId }) => {
-    await requireUser(ctx, token)
+    await requireOrganizer(ctx, token)
     return await ctx.db
       .query('messageRecipients')
       .withIndex('by_campaign', (q) => q.eq('campaignId', campaignId))

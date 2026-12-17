@@ -1,12 +1,12 @@
 import { v } from 'convex/values'
 import { mutation, query } from './_generated/server'
-import { requireAdmin, requireUser } from './auth'
-import { giftCategory } from './schema'
+import { requireAdmin, requireOrganizer } from './auth'
+import { giftCategory, giftDonorType, giftRecipient } from './schema'
 
 export const listGifts = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
-    await requireUser(ctx, token)
+    await requireOrganizer(ctx, token)
     const gifts = await ctx.db.query('gifts').withIndex('by_receivedAt').order('desc').collect()
     const cashTotal = gifts
       .filter((g) => g.category === 'CASH')
@@ -21,11 +21,57 @@ export const listGifts = query({
   },
 })
 
+function normalizeDonorName(value: string) {
+  return value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+}
+
+export const getGuestGiftContext = query({
+  args: { token: v.string(), guestId: v.id('guests') },
+  handler: async (ctx, { token, guestId }) => {
+    await requireOrganizer(ctx, token)
+    const guest = await ctx.db.get(guestId)
+    if (!guest) throw new Error('Guest not found.')
+
+    const linked = await ctx.db
+      .query('gifts')
+      .withIndex('by_guest', (q) => q.eq('guestId', guestId))
+      .order('desc')
+      .collect()
+    const possibleMatches = (await ctx.db.query('gifts').withIndex('by_receivedAt').order('desc').collect())
+      .filter((gift) => !gift.guestId && gift.donorType !== 'ORGANIZATION' && normalizeDonorName(gift.donorName) === normalizeDonorName(guest.fullName))
+
+    return { linked, possibleMatches }
+  },
+})
+
+export const linkGiftToGuest = mutation({
+  args: {
+    token: v.string(),
+    giftId: v.id('gifts'),
+    guestId: v.id('guests'),
+  },
+  handler: async (ctx, { token, giftId, guestId }) => {
+    await requireOrganizer(ctx, token)
+    const [gift, guest] = await Promise.all([ctx.db.get(giftId), ctx.db.get(guestId)])
+    if (!gift) throw new Error('Gift not found.')
+    if (!guest) throw new Error('Guest not found.')
+    if (gift.donorType === 'ORGANIZATION') throw new Error('Organization gifts cannot be linked to an individual guest.')
+    if (gift.guestId && gift.guestId !== guestId) {
+      throw new Error('This gift is already linked to another guest. Edit the gift to change its link.')
+    }
+    await ctx.db.patch(giftId, { guestId, donorType: 'INDIVIDUAL', donorPhone: guest.phone })
+    return true
+  },
+})
+
 export const createGift = mutation({
   args: {
     token: v.string(),
     donorName: v.string(),
+    donorType: giftDonorType,
+    donorPhone: v.optional(v.string()),
     guestId: v.optional(v.id('guests')),
+    recipient: giftRecipient,
     category: giftCategory,
     description: v.string(),
     amount: v.optional(v.number()),
@@ -33,10 +79,17 @@ export const createGift = mutation({
     notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const caller = await requireUser(ctx, args.token)
+    const caller = await requireOrganizer(ctx, args.token)
+    if (args.donorType === 'ORGANIZATION' && args.guestId) {
+      throw new Error('An organization gift cannot be linked to an individual guest.')
+    }
+    if (args.guestId && !(await ctx.db.get(args.guestId))) throw new Error('Guest not found.')
     const id = await ctx.db.insert('gifts', {
       donorName: args.donorName.trim(),
+      donorType: args.donorType,
+      donorPhone: args.donorPhone?.trim() || undefined,
       guestId: args.guestId,
+      recipient: args.recipient,
       category: args.category,
       description: args.description.trim(),
       amount: args.category === 'CASH' ? args.amount : undefined,
@@ -54,7 +107,10 @@ export const updateGift = mutation({
     token: v.string(),
     giftId: v.id('gifts'),
     donorName: v.string(),
+    donorType: giftDonorType,
+    donorPhone: v.optional(v.string()),
     guestId: v.optional(v.id('guests')),
+    recipient: giftRecipient,
     category: giftCategory,
     description: v.string(),
     amount: v.optional(v.number()),
@@ -62,12 +118,19 @@ export const updateGift = mutation({
     notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await requireUser(ctx, args.token)
+    await requireOrganizer(ctx, args.token)
     const gift = await ctx.db.get(args.giftId)
     if (!gift) throw new Error('Gift not found.')
+    if (args.donorType === 'ORGANIZATION' && args.guestId) {
+      throw new Error('An organization gift cannot be linked to an individual guest.')
+    }
+    if (args.guestId && !(await ctx.db.get(args.guestId))) throw new Error('Guest not found.')
     await ctx.db.patch(args.giftId, {
       donorName: args.donorName.trim(),
+      donorType: args.donorType,
+      donorPhone: args.donorPhone?.trim() || undefined,
       guestId: args.guestId,
+      recipient: args.recipient,
       category: args.category,
       description: args.description.trim(),
       amount: args.category === 'CASH' ? args.amount : undefined,

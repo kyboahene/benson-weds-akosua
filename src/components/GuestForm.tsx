@@ -5,7 +5,7 @@ export type GuestFormValue = {
   fullName: string
   phone: string
   email: string
-  attendingFor: AttendingFor
+  attendingFor: AttendingFor | ''
   relationship: string
   partySize: number
   notes: string
@@ -15,24 +15,44 @@ export const emptyGuestForm: GuestFormValue = {
   fullName: '',
   phone: '',
   email: '',
-  attendingFor: 'BOTH',
+  attendingFor: '',
   relationship: '',
   partySize: 1,
   notes: '',
 }
 
+const RELATIONSHIP_OPTIONS = [
+  'Family member',
+  'Church leader',
+  'Pastor / clergy',
+  'Church member',
+  'Colleague',
+  'Classmate',
+  'Friend',
+  'Neighbour',
+  'Other',
+]
+
 export function GuestFields({
   value,
   onChange,
+  stagger = false,
 }: {
   value: GuestFormValue
   onChange: (v: GuestFormValue) => void
+  stagger?: boolean
 }) {
   const set = <K extends keyof GuestFormValue>(key: K, val: GuestFormValue[K]) =>
     onChange({ ...value, [key]: val })
+  const isRelationshipPreset = (RELATIONSHIP_OPTIONS as readonly string[]).includes(value.relationship)
+  const relationshipChoice = isRelationshipPreset
+    ? value.relationship
+    : value.relationship
+      ? 'Other'
+      : ''
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className={`grid gap-4 sm:grid-cols-2${stagger ? ' guest-form-fields' : ''}`}>
       <div>
         <FieldLabel>Full name *</FieldLabel>
         <Input
@@ -79,17 +99,28 @@ export function GuestFields({
         <FieldLabel>Who are you here for? *</FieldLabel>
         <Select
           value={value.attendingFor}
-          onChange={(v) => set('attendingFor', v as AttendingFor)}
+          onChange={(v) => set('attendingFor', v as AttendingFor | '')}
           options={ATTENDING_FOR_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+          placeholder="Choose who you are here for…"
         />
       </div>
       <div className="sm:col-span-2">
-        <FieldLabel>Relationship to the bride/groom (optional)</FieldLabel>
-        <Input
-          value={value.relationship}
-          onChange={(e) => set('relationship', e.target.value)}
-          placeholder="e.g. Cousin, colleague, church member…"
+        <FieldLabel>Your relationship to the couple (optional)</FieldLabel>
+        <Select
+          value={relationshipChoice}
+          onChange={(relationship) => set('relationship', relationship)}
+          options={RELATIONSHIP_OPTIONS.map((relationship) => ({ value: relationship, label: relationship }))}
+          placeholder="Choose a relationship…"
         />
+        {relationshipChoice === 'Other' ? (
+          <Input
+            className="mt-2"
+            value={value.relationship === 'Other' ? '' : value.relationship}
+            onChange={(e) => set('relationship', e.target.value || 'Other')}
+            placeholder="Tell us how you know the couple"
+            aria-label="Other relationship to the couple"
+          />
+        ) : null}
       </div>
       <div className="sm:col-span-2">
         <FieldLabel>Anything we should know? (optional)</FieldLabel>

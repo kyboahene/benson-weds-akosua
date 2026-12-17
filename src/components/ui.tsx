@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
-import { Check, ChevronDown, X } from 'lucide-react'
+import { Check, ChevronDown, Close } from './icons'
 
 export function Modal({
   open,
@@ -46,7 +46,7 @@ export function Modal({
             {description ? <p id={descriptionId} className="mt-1 text-sm text-[#4a5a7a]">{description}</p> : null}
           </div>
           <button type="button" className="app-modal-close" aria-label="Close dialog" onClick={onClose}>
-            <X size={18} />
+            <Close size={18} />
           </button>
         </header>
         {children}
