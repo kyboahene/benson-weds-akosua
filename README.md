@@ -43,12 +43,11 @@ hand-written stubs (types in `.d.ts`, runtime in `api.js`) so the app typechecks
 before a deployment exists. After codegen you can delete the `as any` casts marked
 "stub-phase" in `src/routes/dashboard/*`.
 
-### Demo login (change immediately)
+### First-run admin login (change immediately)
 
 - Email: `admin@wedding.local` · Password: `Admin1234`
-- Seeded as ADMIN with 2 demo guests (`DEMO — Ama Serwaa`, `DEMO — Kofi Mensah`), 1 demo cash
-  gift, and sample groups. Delete the demos freely.
-- After first login: create your own admin under **Team Users**, deactivate the demo admin —
+- The seed initializes wedding settings and creates an admin if there are no users.
+- After first login: create your own admin under **Team Users**, deactivate the initial admin —
   or use `auth:changePassword` from the Console/`npx convex run`.
 
 ### Hubtel SMS (optional, costs per SMS)
