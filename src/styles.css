@@ -878,6 +878,14 @@ a:hover { color: #1e3a6e; }
   to { opacity: 1; }
 }
 
+/* Printable sheets (cake brief summary, wedding-day run-of-show).
+   window.print() prints only the element marked .print-sheet. */
+@media print {
+  body * { visibility: hidden; }
+  .print-sheet, .print-sheet * { visibility: visible; }
+  .print-sheet { position: absolute; inset: 0 auto auto 0; right: 0; border: 0 !important; padding: 0 !important; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .guest-page-enter,
   .guest-stagger > *,

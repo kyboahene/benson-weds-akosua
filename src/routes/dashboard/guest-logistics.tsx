@@ -20,6 +20,11 @@ function GuestLogisticsPage() {
   const updateTable = useMutation(api.seating.updateSeatingTable)
   const deleteTable = useMutation(api.seating.deleteSeatingTable)
   const assignGuest = useMutation(api.seating.assignGuest)
+  const updateLogistics = useMutation(api.guests.updateGuestLogistics)
+  const [editingNeedsId, setEditingNeedsId] = useState<string | null>(null)
+  const [needsDraft, setNeedsDraft] = useState({ mealPreference: '', dietaryNotes: '', accessibilityNeeds: '' })
+  const [savingNeeds, setSavingNeeds] = useState(false)
+  const [savingRsvpId, setSavingRsvpId] = useState<string | null>(null)
   const [form, setForm] = useState<TableForm>(EMPTY_TABLE)
   const [editingTableId, setEditingTableId] = useState<string | null>(null)
   const [tableModalOpen, setTableModalOpen] = useState(false)
@@ -87,6 +92,52 @@ function GuestLogisticsPage() {
     finally { setSavingGuestId(null) }
   }
 
+  async function onRsvpChange(guest: { _id: string; rsvpStatus?: string; mealPreference?: string; dietaryNotes?: string; accessibilityNeeds?: string }, value: string) {
+    if (!token) return
+    setPageError(null)
+    setSavingRsvpId(guest._id)
+    try {
+      // Pass the current meal/needs back unchanged: the mutation patches all
+      // logistics fields, so omitting them would clear saved values.
+      await updateLogistics({
+        token,
+        guestId: guest._id as never,
+        rsvpStatus: value as 'PENDING' | 'CONFIRMED' | 'DECLINED',
+        mealPreference: guest.mealPreference,
+        dietaryNotes: guest.dietaryNotes,
+        accessibilityNeeds: guest.accessibilityNeeds,
+      })
+    } catch (cause) { setPageError(errorMessage(cause)) }
+    finally { setSavingRsvpId(null) }
+  }
+
+  function startEditNeeds(guest: { _id: string; mealPreference?: string; dietaryNotes?: string; accessibilityNeeds?: string }) {
+    setEditingNeedsId(guest._id)
+    setNeedsDraft({
+      mealPreference: guest.mealPreference ?? '',
+      dietaryNotes: guest.dietaryNotes ?? '',
+      accessibilityNeeds: guest.accessibilityNeeds ?? '',
+    })
+  }
+
+  async function saveNeeds(guest: { _id: string; rsvpStatus?: string }) {
+    if (!token) return
+    setPageError(null)
+    setSavingNeeds(true)
+    try {
+      await updateLogistics({
+        token,
+        guestId: guest._id as never,
+        rsvpStatus: (guest.rsvpStatus ?? 'PENDING') as 'PENDING' | 'CONFIRMED' | 'DECLINED',
+        mealPreference: needsDraft.mealPreference || undefined,
+        dietaryNotes: needsDraft.dietaryNotes || undefined,
+        accessibilityNeeds: needsDraft.accessibilityNeeds || undefined,
+      })
+      setEditingNeedsId(null)
+    } catch (cause) { setPageError(errorMessage(cause)) }
+    finally { setSavingNeeds(false) }
+  }
+
   async function onDeleteTable(id: string, name: string) {
     if (!token || !window.confirm(`Delete ${name}? Guests will be left unassigned, not removed.`)) return
     setPageError(null)
@@ -104,9 +155,15 @@ function GuestLogisticsPage() {
   return (
     <main>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div><p className="island-kicker mb-1">Wedding planning</p><h1 className="display-title mb-1 text-4xl font-semibold">Guest logistics</h1><p className="m-0 max-w-2xl text-sm text-[var(--sea-ink-soft)]">Track RSVP, meals, dietary and accessibility needs, then seat each guest at one table.</p></div>
+        <div><p className="island-kicker mb-1">Wedding planning</p><h1 className="display-title mb-1 text-4xl font-semibold">Guest logistics</h1><p className="m-0 max-w-2xl text-sm text-[var(--sea-ink-soft)]">Build the seating plan in order. A guest’s party size counts toward a table’s capacity, so a party of 4 needs 4 seats.</p></div>
         <Button type="button" onClick={startCreateTable}><Plus size={17} /> Add seating table</Button>
       </div>
+
+      <ol className="mb-5 flex flex-wrap gap-2 p-0" aria-label="How seating works">
+        {['1. Add your tables with capacities', '2. Confirm each guest here and record their meal and needs', '3. Assign confirmed guests to a table'].map((step) => (
+          <li key={step} className="demo-pill m-0 list-none">{step}</li>
+        ))}
+      </ol>
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div className="demo-panel !p-4"><p className="m-0 text-xs font-bold uppercase tracking-wide text-[var(--sea-ink-soft)]">Guest records</p><p className="display-title m-0 mt-1 text-2xl font-semibold">{plan ? totalGuestCount : '—'}</p></div>
@@ -126,7 +183,7 @@ function GuestLogisticsPage() {
       </Modal>
 
       <section className="demo-panel mb-5">
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="demo-section-title m-0">Seating plan</h2><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">Table capacity and guest assignments update together.</p></div></div>
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="demo-section-title m-0">Step 1 · Seating tables</h2><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">Create the tables first. Capacity and assignments update together below.</p></div></div>
         {!plan ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">{Array.from({ length: 6 }, (_, i) => <div key={i} className="demo-card"><Skeleton className="h-5 w-1/2" /><Skeleton className="mt-3 h-4 w-1/3" /><Skeleton className="mt-4 h-3 w-full" /></div>)}</div> : plan.tables.length === 0 ? <EmptyState>Create seating tables, then assign confirmed guests to their seats.</EmptyState> : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tablePagination.items.map((table) => <article key={table._id} className="demo-card">
             <div className="flex items-start justify-between gap-2"><div><h3 className="m-0 text-base font-bold">{table.name}</h3><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">{table.location || 'Location not set'}</p></div><div className="flex"><button type="button" aria-label={`Edit ${table.name}`} title="Edit" className="icon-action" onClick={() => startEditTable(table._id)}><Edit size={19} /></button>{isAdmin ? <button type="button" aria-label={`Delete ${table.name}`} title="Delete" className="icon-action icon-action-danger" onClick={() => void onDeleteTable(table._id, table.name)}><Delete size={19} /></button> : null}</div></div>
@@ -139,7 +196,7 @@ function GuestLogisticsPage() {
       </section>
 
       <section className="demo-panel">
-        <div className="mb-4"><h2 className="demo-section-title m-0">RSVP &amp; guest assignments</h2><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">Meal, dietary, and accessibility details are saved on each guest record.</p></div>
+        <div className="mb-4"><h2 className="demo-section-title m-0">Steps 2–3 · Confirm guests, then assign tables</h2><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">Set RSVP and meal needs right in the row. Only confirmed guests can be assigned a table; changing RSVP away from Confirmed removes their seat.</p></div>
         {pageError ? <div className="demo-alert demo-alert-danger mb-4">{pageError}</div> : null}
         <div className="mb-4 grid gap-3 sm:grid-cols-2"><Input placeholder="Search guests by name or phone…" value={search} onChange={(event) => setSearch(event.target.value)} /><Select value={rsvpFilter} onChange={setRsvpFilter} options={[{ value: 'ALL', label: 'All RSVP states' }, { value: 'PENDING', label: 'Awaiting RSVP' }, { value: 'CONFIRMED', label: 'Confirmed' }, { value: 'DECLINED', label: 'Declined' }]} /></div>
         {!plan ? <TableSkeleton headers={['Guest', 'RSVP', 'Meal & needs', 'Seating table']} rows={8} /> : guestRows.length === 0 ? <EmptyState>No guests match these filters.</EmptyState> : (
@@ -149,9 +206,26 @@ function GuestLogisticsPage() {
               const choices = (plan.tables ?? []).filter((table) => table._id === currentTableId || table.seatsUsed + guest.partySize <= table.capacity)
               return <tr key={guest._id}>
                 <td><strong>{guest.fullName}</strong><div className="text-sm text-[var(--sea-ink-soft)]">{guest.phone}{guest.partySize > 1 ? ` · party of ${guest.partySize}` : ''}</div></td>
-                <td><span className="demo-pill">{guest.rsvpStatus === 'CONFIRMED' ? 'Confirmed' : guest.rsvpStatus === 'DECLINED' ? 'Declined' : 'Awaiting'}</span></td>
-                <td className="text-sm">{[guest.mealPreference, guest.dietaryNotes, guest.accessibilityNeeds].filter(Boolean).join(' · ') || 'No special requests'}</td>
-                <td className="min-w-48">{savingGuestId === guest._id ? <Skeleton className="h-11 w-full rounded-xl" /> : guest.rsvpStatus !== 'CONFIRMED' ? <span className="text-xs text-[var(--sea-ink-soft)]">Confirm RSVP to assign seats</span> : <Select value={currentTableId} onChange={(tableId) => void onAssign(guest._id, tableId)} options={[{ value: '', label: 'Unassigned' }, ...choices.map((table) => ({ value: table._id, label: `${table.name} · ${table.seatsUsed}/${table.capacity}` }))]} />}</td>
+                <td className="min-w-40">{savingRsvpId === guest._id ? <Skeleton className="h-11 w-full rounded-xl" /> : <Select value={guest.rsvpStatus ?? 'PENDING'} onChange={(value) => void onRsvpChange(guest, value)} options={[{ value: 'PENDING', label: 'Awaiting RSVP' }, { value: 'CONFIRMED', label: 'Confirmed' }, { value: 'DECLINED', label: 'Declined' }]} />}</td>
+                <td className="min-w-52 text-sm">
+                  {editingNeedsId === guest._id ? (
+                    <div className="space-y-2">
+                      <Input value={needsDraft.mealPreference} onChange={(event) => setNeedsDraft((d) => ({ ...d, mealPreference: event.target.value }))} placeholder="Meal preference (e.g. Jollof)" aria-label={`Meal preference for ${guest.fullName}`} />
+                      <Input value={needsDraft.dietaryNotes} onChange={(event) => setNeedsDraft((d) => ({ ...d, dietaryNotes: event.target.value }))} placeholder="Dietary / allergies (e.g. nut-free)" aria-label={`Dietary notes for ${guest.fullName}`} />
+                      <Input value={needsDraft.accessibilityNeeds} onChange={(event) => setNeedsDraft((d) => ({ ...d, accessibilityNeeds: event.target.value }))} placeholder="Accessibility (e.g. step-free seat)" aria-label={`Accessibility needs for ${guest.fullName}`} />
+                      <div className="flex gap-2">
+                        <Button type="button" onClick={() => void saveNeeds(guest)} disabled={savingNeeds}>{savingNeeds ? 'Saving…' : 'Save needs'}</Button>
+                        <Button type="button" variant="outline" onClick={() => setEditingNeedsId(null)} disabled={savingNeeds}>Cancel</Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div>{[guest.mealPreference, guest.dietaryNotes, guest.accessibilityNeeds].filter(Boolean).join(' · ') || 'No special requests'}</div>
+                      <Button type="button" variant="outline" className="mt-2 !px-2.5 !py-1 text-xs" onClick={() => startEditNeeds(guest)}>Edit meal &amp; needs</Button>
+                    </>
+                  )}
+                </td>
+                <td className="min-w-48">{savingGuestId === guest._id ? <Skeleton className="h-11 w-full rounded-xl" /> : guest.rsvpStatus !== 'CONFIRMED' ? <span className="text-xs text-[var(--sea-ink-soft)]">Confirm this guest in the RSVP column to assign a table</span> : <Select value={currentTableId} onChange={(tableId) => void onAssign(guest._id, tableId)} options={[{ value: '', label: 'Unassigned' }, ...choices.map((table) => ({ value: table._id, label: `${table.name} · ${table.seatsUsed}/${table.capacity}` }))]} />}</td>
               </tr>
             })}
           </tbody></table></div>

@@ -180,6 +180,9 @@ export default defineSchema({
   }).index('by_budgetItem', ['budgetItemId']).index('by_paymentDate', ['paymentDate']),
 
   cakeBriefs: defineTable({
+    status: v.optional(vendorStatus),
+    referenceStorageId: v.optional(v.id('_storage')),
+    referenceName: v.optional(v.string()),
     vendorId: v.optional(v.id('vendors')),
     servings: v.number(),
     tierCount: v.number(),

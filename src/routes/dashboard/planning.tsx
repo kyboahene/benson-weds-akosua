@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery } from 'convex/react'
 import { api } from '../../../convex/_generated/api'
@@ -23,6 +23,8 @@ type MomentForm = { title: string; startTime: string; endTime: string; location:
 
 const EMPTY_TASK: TaskForm = { title: '', details: '', status: 'TODO', priority: 'NORMAL', dueDate: '', assignedToUserId: '', vendorId: '', eventMomentId: '' }
 const EMPTY_MOMENT: MomentForm = { title: '', startTime: '', endTime: '', location: '', details: '', vendorId: '', assignedToUserId: '' }
+
+const formatHHMM = (date: Date) => `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 
 function PlanningPage() {
   const { token, user } = useAuth()
@@ -49,6 +51,24 @@ function PlanningPage() {
   const [pageError, setPageError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [statusFilter, setStatusFilter] = useState('ALL')
+  const [daySheetOpen, setDaySheetOpen] = useState(false)
+  const [nowTime, setNowTime] = useState(() => formatHHMM(new Date()))
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowTime(formatHHMM(new Date())), 60_000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const currentMoment = useMemo(
+    () => (moments ?? []).find((m) => m.startTime <= nowTime && (!m.endTime || nowTime < m.endTime)),
+    [moments, nowTime],
+  )
+  const nextMoment = useMemo(
+    () => (moments ?? []).find((m) => m.startTime > nowTime),
+    [moments, nowTime],
+  )
+  const momentBadge = (momentId: string) =>
+    currentMoment?._id === momentId ? 'Now' : nextMoment?._id === momentId ? 'Next' : ''
 
   const filteredTasks = useMemo(
     () => (tasks ?? []).filter((task) => statusFilter === 'ALL' || task.status === statusFilter),
@@ -169,9 +189,44 @@ function PlanningPage() {
         <div>
           <p className="island-kicker mb-1">Wedding planning</p>
           <h1 className="display-title mb-1 text-4xl font-semibold">Tasks &amp; schedule</h1>
-          <p className="m-0 max-w-2xl text-sm text-[var(--sea-ink-soft)]">Coordinate the work before the day, then keep the ceremony and reception running on time.</p>
+          <p className="m-0 max-w-2xl text-sm text-[var(--sea-ink-soft)]">Left: jobs to finish before the wedding. Right: the running order of the wedding day itself, in clock order — what happens, when, where, and who is responsible.</p>
         </div>
       </div>
+
+      {daySheetOpen ? (
+        <section className="demo-panel mb-6" aria-label="Wedding-day sheet">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="demo-section-title m-0">Wedding-day sheet</h2>
+              <p className="mt-1 text-sm text-[var(--sea-ink-soft)]">Hand this to the MC or print it for the day. <strong>Now</strong> and <strong>Next</strong> follow your device clock (currently {nowTime}).</p>
+            </div>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={() => setDaySheetOpen(false)}>Hide sheet</Button>
+              <Button type="button" onClick={() => window.print()}>Print sheet</Button>
+            </div>
+          </div>
+          {!moments ? <Skeleton className="h-24 w-full rounded-xl" /> : moments.length === 0 ? (
+            <p className="m-0 text-sm text-[var(--sea-ink-soft)]">No schedule moments yet. Add the ceremony, reception, and vendor arrival times on the right, then this sheet fills itself.</p>
+          ) : (
+            <ol className="print-sheet m-0 space-y-2 p-0">
+              {moments.map((moment) => {
+                const badge = momentBadge(moment._id)
+                return (
+                  <li key={moment._id} className={`list-none rounded-xl border p-3 ${badge ? 'border-[#a8861a] bg-[#fdf6e0]' : 'border-[var(--line)]'}`}>
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span className="min-w-28 text-sm font-bold tabular-nums">{moment.startTime}{moment.endTime ? `–${moment.endTime}` : ''}</span>
+                      <strong className="text-sm">{moment.title}</strong>
+                      {badge ? <span className="demo-pill">{badge}</span> : null}
+                      <span className="text-sm text-[var(--sea-ink-soft)]">{[moment.location, moment.vendorName, moment.assigneeName].filter(Boolean).join(' · ')}</span>
+                    </div>
+                    {moment.details ? <p className="mb-0 mt-1 text-sm">{moment.details}</p> : null}
+                  </li>
+                )
+              })}
+            </ol>
+          )}
+        </section>
+      ) : null}
 
       <div className="grid gap-6 xl:grid-cols-2">
         <section className="demo-panel min-w-0">
@@ -201,8 +256,11 @@ function PlanningPage() {
 
         <section className="demo-panel min-w-0">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div><h2 className="demo-section-title m-0">Wedding-day run-of-show</h2><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">A shared, time-ordered plan for the ceremony and reception.</p></div>
-            <Button type="button" onClick={openNewMoment}><Plus size={16} /> Add moment</Button>
+            <div><h2 className="demo-section-title m-0">Wedding-day run-of-show</h2><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">The running order of the day itself, in clock order. Open the day sheet to print it for the MC.</p></div>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={() => setDaySheetOpen((open) => !open)} disabled={!moments || moments.length === 0}>{daySheetOpen ? 'Hide day sheet' : 'Day-of sheet'}</Button>
+              <Button type="button" onClick={openNewMoment}><Plus size={16} /> Add moment</Button>
+            </div>
           </div>
           {!moments ? (
             <div className="space-y-3" aria-busy="true">{Array.from({ length: 5 }, (_, index) => <div key={index} className="flex gap-4 rounded-xl border border-[var(--line)] p-4"><Skeleton className="h-5 w-14 shrink-0" /><div className="flex-1"><Skeleton className="h-5 w-1/2" /><Skeleton className="mt-3 h-4 w-2/3" /></div></div>)}</div>
@@ -212,7 +270,7 @@ function PlanningPage() {
                 <li key={moment._id} className="relative list-none rounded-xl border border-[var(--line)] bg-white/70 p-4">
                   <div className="flex items-start gap-4">
                     <div className="min-w-14 pt-0.5 text-sm font-bold tabular-nums text-[#8a6a0f]">{moment.startTime}{moment.endTime ? <span className="block text-xs font-normal text-[var(--sea-ink-soft)]">to {moment.endTime}</span> : null}</div>
-                    <div className="min-w-0 flex-1"><h3 className="m-0 text-base font-bold">{moment.title}</h3><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">{[moment.location, moment.vendorName, moment.assigneeName].filter(Boolean).join(' · ') || 'No location or owner yet'}</p>{moment.details ? <p className="mt-2 text-sm">{moment.details}</p> : null}</div>
+                    <div className="min-w-0 flex-1"><h3 className="m-0 text-base font-bold">{moment.title}{momentBadge(moment._id) ? <span className="demo-pill ml-2 align-middle">{momentBadge(moment._id)}</span> : null}</h3><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">{[moment.location, moment.vendorName, moment.assigneeName].filter(Boolean).join(' · ') || 'No location or owner yet'}</p>{moment.details ? <p className="mt-2 text-sm">{moment.details}</p> : null}</div>
                     <div className="flex shrink-0"><button type="button" aria-label={`Edit ${moment.title}`} title="Edit" className="icon-action" onClick={() => openMomentEdit(moment._id)}><Edit size={20} /></button>{isAdmin ? <button type="button" aria-label={`Delete ${moment.title}`} title="Delete" className="icon-action icon-action-danger" onClick={() => void onDeleteMoment(moment._id, moment.title)}><Delete size={20} /></button> : null}</div>
                   </div>
                 </li>

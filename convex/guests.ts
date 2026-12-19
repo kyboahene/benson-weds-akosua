@@ -1,7 +1,7 @@
 import { v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
-import { requireAdmin, requireUser } from './auth'
+import { requireAdmin, requireOrganizer, requireUser } from './auth'
 import { attendingFor, guestRsvpStatus, guestSource } from './schema'
 import { getSettingsDoc } from './settings'
 
@@ -172,6 +172,43 @@ export const updateGuest = mutation({
     })
     if (nextRsvpStatus !== 'CONFIRMED') {
       for (const assignment of seatingAssignments) await ctx.db.delete(assignment._id)
+    }
+    return true
+  },
+})
+
+/**
+ * Inline logistics update used by the Guest Logistics page: confirm/decline
+ * the RSVP and edit meal, dietary, and accessibility notes without opening
+ * the full guest form. Mirrors updateGuest's seating side effect: a guest
+ * who is no longer CONFIRMED loses any seating assignment.
+ */
+export const updateGuestLogistics = mutation({
+  args: {
+    token: v.string(),
+    guestId: v.id('guests'),
+    rsvpStatus: v.optional(guestRsvpStatus),
+    mealPreference: v.optional(v.string()),
+    dietaryNotes: v.optional(v.string()),
+    accessibilityNeeds: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    await requireOrganizer(ctx, args.token)
+    const guest = await ctx.db.get(args.guestId)
+    if (!guest) throw new Error('Guest not found.')
+    const nextRsvpStatus = args.rsvpStatus ?? guest.rsvpStatus ?? 'PENDING'
+    await ctx.db.patch(args.guestId, {
+      rsvpStatus: nextRsvpStatus,
+      mealPreference: args.mealPreference?.trim() || undefined,
+      dietaryNotes: args.dietaryNotes?.trim() || undefined,
+      accessibilityNeeds: args.accessibilityNeeds?.trim() || undefined,
+    })
+    if (nextRsvpStatus !== 'CONFIRMED') {
+      const assignments = await ctx.db
+        .query('guestSeating')
+        .withIndex('by_guest', (q) => q.eq('guestId', args.guestId))
+        .collect()
+      for (const assignment of assignments) await ctx.db.delete(assignment._id)
     }
     return true
   },
