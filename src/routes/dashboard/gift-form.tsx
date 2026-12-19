@@ -144,16 +144,16 @@ function GiftFormPage() {
   if (giftId && !gifts) return <FormSkeleton fields={7} />
   if (giftId && gifts && !gift) {
     return (
-      <main className="demo-panel">
+      <div className="demo-panel">
         <h1 className="display-title m-0 text-3xl font-semibold">Gift not found</h1>
         <p className="text-[var(--sea-ink-soft)]">This gift may have been removed from the list.</p>
         <Link to="/dashboard/gifts" className="demo-button no-underline">Back to gifts</Link>
-      </main>
+      </div>
     )
   }
 
   return (
-    <main className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-3xl">
       <Link to="/dashboard/gifts" className="mb-5 inline-flex items-center gap-2 text-sm font-semibold no-underline">
         <ArrowLeft size={16} /> Back to gifts
       </Link>
@@ -168,9 +168,9 @@ function GiftFormPage() {
           <fieldset className="border-0 p-0 pb-5">
             <legend className="mb-3 text-sm font-bold">Step 1 · Who gave this gift?</legend>
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block">
+              <div className="block">
                 <span className="mb-1 block text-sm font-bold">Donor type *</span>
-                <Select
+                <Select label="Donor type"
                   value={donorType}
                   onChange={(value) => {
                     setDonorType(value as DonorType)
@@ -184,11 +184,11 @@ function GiftFormPage() {
                     { value: 'ORGANIZATION', label: 'Organization' },
                   ]}
                 />
-              </label>
+              </div>
               {donorType === 'INDIVIDUAL' ? (
-                <label className="block">
+                <div className="block">
                   <span className="mb-1 block text-sm font-bold">Individual donor *</span>
-                  <Select
+                  <Select label="Individual donor"
                     value={donorSource}
                     onChange={(value) => {
                       setDonorSource(value as DonorSource)
@@ -201,12 +201,12 @@ function GiftFormPage() {
                       { value: 'OTHER', label: 'Not on guest list' },
                     ]}
                   />
-                </label>
+                </div>
               ) : null}
               {donorType === 'INDIVIDUAL' && donorSource === 'GUEST' ? (
-                <label className="block sm:col-span-2">
+                <div className="block sm:col-span-2">
                   <span className="mb-1 block text-sm font-bold">Choose the guest *</span>
-                  {guests === undefined ? <Skeleton className="h-11 w-full rounded-xl" /> : <Select
+                  {guests === undefined ? <Skeleton className="h-11 w-full rounded-xl" /> : <Select label="Choose the guest"
                     value={guestId}
                     onChange={setGuestId}
                     placeholder="Select a registered guest"
@@ -216,7 +216,7 @@ function GiftFormPage() {
                     }))}
                   />}
                   {guests?.length === 0 ? <span className="mt-1 block text-xs text-[var(--sea-ink-soft)]">No guests are registered yet. Choose “Not on guest list” to record this donor by name.</span> : null}
-                </label>
+                </div>
               ) : donorType === 'ORGANIZATION' || donorSource === 'OTHER' ? (
                 <>
                   <label className="block">
@@ -232,9 +232,9 @@ function GiftFormPage() {
             </div>
           </fieldset>
           <section className="py-5">
-            <label className="block">
+            <div className="block">
               <span className="mb-3 block text-sm font-bold">Step 2 · Gift intended for *</span>
-              <Select
+              <Select label="Step 2 · Gift intended for"
                 value={recipient}
                 onChange={(value) => setRecipient(value as GiftRecipient)}
                 placeholder="Choose bride, groom, or both"
@@ -244,14 +244,14 @@ function GiftFormPage() {
                   { value: 'BOTH', label: 'Both' },
                 ]}
               />
-            </label>
+            </div>
           </section>
           <fieldset className="p-0 pt-5">
             <legend className="mb-3 text-sm font-bold">Step 3 · Gift details</legend>
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block">
+              <div className="block">
                 <span className="mb-1 block text-sm font-bold">Gift category *</span>
-                <Select
+                <Select label="Gift category"
                   value={category}
                   onChange={(v) => setCategory(v as GiftCategory)}
                   options={[
@@ -260,7 +260,7 @@ function GiftFormPage() {
                     { value: 'OTHER', label: 'Other' },
                   ]}
                 />
-              </label>
+              </div>
               <label className="block">
                 <span className="mb-1 block text-sm font-bold">Description *</span>
                 <Input required value={description} onChange={(e) => setDescription(e.target.value)} placeholder="e.g. Envelope, toaster, cloth…" />
@@ -294,6 +294,6 @@ function GiftFormPage() {
           </Button>
         </div>
       </form>
-    </main>
+    </div>
   )
 }

@@ -1,83 +1,17 @@
-# Design system — wedding dashboard
+# Wedding dashboard
 
-Product truth lives in `CONTEXT.md`. This file records the visual system for the
-signed-in dashboard. Public guest pages keep the navy/gold invitation theme;
-everything under `.app-light` follows the rules below.
-
-## Principle
-
-Simple, custom, self-explanatory. One job per section. Plain words a
-first-time user understands. No component libraries — small in-house
-components in `src/components/ui.tsx`, styled consistently. Native
-`<select>`, `<input type="date">`, and `<input type="time">` are preferred
-over hand-built dropdowns and pickers: keyboard, mobile, and accessibility
-come free.
-
-## Colour (restrained)
-
-- Ink navy `#17263F` — text, primary buttons, sidebar.
-- Body text `#24344E`; secondary `#52627A` / `#5B6B82`.
-- Gold `#B08A1E` — single accent: focus rings, active icons, highlights.
-- Page `#F5F6F8`; panels `#FFFFFF`; borders `#DFE4EC`; soft fills `#F1F4F8`.
-- Danger `#B42318`.
-
-Gold is an accent, not a wash. Most surfaces are white/grey; badges are
-neutral grey unless they mean “now/active”.
-
-## Type
-
-System sans throughout the dashboard. Page title 26px bold ink; section
-title 17px semibold; body 15–16px; small text 14px. Sentence case labels,
-semibold — no all-caps kickers/eyebrows. Serif (`Cormorant Garamond`) is
-reserved for public guest pages, never dashboard headings.
-
-## Components (`src/components/ui.tsx`)
-
-- **Button** — 44px high, 10px radius, semibold. Primary navy solid;
-  outline white/`#CBD3DF` border; gold solid only where it is the main act;
-  ghost borderless; danger outline-to-red on hover.
-- **Input / Textarea** — 44px, 10px radius, `#C4CEDD` border, focus = navy
-  border + 2px gold ring at 30%.
-- **Select** — styled native `<select>` with the shared field style and a
-  small chevron. Same props everywhere (`value`, `onChange`, `options`,
-  `placeholder`, `disabled`).
-- **Segmented pills** (`.seg-group` / `.seg-btn`) — for 2–6-way choices
-  such as cake order status; selected = navy fill.
-- **Modal** — native `<dialog>`, 16px radius, one soft shadow (the only
-  shadow in the system), no backdrop blur.
-- **Card / Badge / Checkbox** — flat white card, hairline border; small
-  pill badges; native checkbox with navy accent.
-- Legacy classes (`demo-panel`, `demo-card`, `demo-table`, `demo-pill`,
-  `demo-button`, `demo-input`) remain for older pages and are restyled by
-  the `.app-light` rules in `src/styles.css`; new work should prefer the
-  components above.
+The signed-in dashboard is a workspace for the couple and wedding team. Product terms and workflows are documented in [CONTEXT.md](CONTEXT.md).
 
 ## Layout
 
-- Slim navy sidebar (desktop), horizontal chip nav (mobile). Active item =
-  white 12% fill, gold icon.
-- Content: one column that reads top-to-bottom. Task pages stack sections
-  full-width; long forms use a single `max-w-3xl` column.
-- Panels: white, 12px radius, 1px `#DFE4EC` border, no shadow.
-- Tables: sentence-case headers on `#F1F4F8`, hairline row rules, row hover
-  `#F8FAFC`. Counts go in one summary sentence, not stat-tile strips.
-- Numbered steps only where order is real (seating: tables → confirm →
-  assign).
-- Printable sheets (cake brief, wedding-day sheet) use `.print-sheet`;
-  `@media print` shows only that sheet.
+Use a sentence-case heading, a primary action where the page has one, and one flat workspace surface. Group dashboard navigation around guests, wedding plans, and administration. Phones and tablets use a compact menu for those same groups. A persistent sidebar appears at desktop widths. Lists with several columns reflow into labelled rows when their content area is narrow. Phone dialogs open as bottom sheets.
 
-## Page patterns
+Use navy for navigation and primary actions, warm off-white for the page, and white for work surfaces. Gold marks selection and seating availability. RSVP colours supplement the written status.
 
-- **Guest logistics** — Step 1 tables (simple list), Steps 2–3 guest table
-  with inline RSVP select, inline meal/needs editing, table assignment.
-- **Cake & design brief** — one brief, sections in supplier order,
-  segmented order status, reference photo, share panel (copy/print).
-- **Tasks & schedule** — tasks first (before the day), then the
-  run-of-show (the day itself) with a printable day-of sheet and
-  Now/Next badges from the device clock.
+- **Guest seating.** Start with the guest list and place confirmed parties that need seats first. Use one editor for RSVP, meal, and access details. Only show tables that fit the party when assigning seats. The Tables view shows capacity and opens each table’s guest list.
+- **Cake brief.** Show the saved copy first, with direct Edit, Copy, and Print actions. Group the brief into order, design, and delivery details. Attach a reference photo when saving edits.
+- **Tasks & schedule.** Give planning tasks and the wedding-day schedule their own views. The schedule has a printable day sheet for the wedding team.
 
-## Motion & states
+## Controls
 
-Transitions 150ms colour/opacity only; modal enters in 180ms. Respect
-`prefers-reduced-motion` (existing guest-page rules). Every control needs
-hover, focus-visible (2px gold outline), disabled, and loading states.
+Use the in-house components in `src/components/ui.tsx`. Dropdowns open in a top-layer popup and support arrow keys, first-letter navigation, and Escape. The checkbox uses a custom mark with native checkbox semantics. `src/components/date-time-fields.tsx` provides a calendar with keyboard navigation, direct date entry, and a validated 24-hour time field. Keep visible labels, focus outlines, and room for touch on every screen.

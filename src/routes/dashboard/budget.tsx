@@ -1,8 +1,9 @@
+import { DateField } from '../../components/date-time-fields'
 import { useMemo, useState, type FormEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery } from 'convex/react'
 import { api } from '../../../convex/_generated/api'
-import { EmptyState, Pagination, TableSkeleton, usePageSlice } from '../../components/dashboard-ui'
+import { EmptyState, Pagination, TableSkeleton, usePageSlice, ResponsiveTable, TableCell } from '../../components/dashboard-ui'
 import { Delete, Edit, Plus } from '../../components/icons'
 import { Button, Input, Modal, Select, Textarea } from '../../components/ui'
 import { errorMessage, formatMoney, useAuth } from '../../lib/app'
@@ -133,7 +134,7 @@ function BudgetPage() {
   const setItemField = <K extends keyof ItemForm>(key: K, value: ItemForm[K]) => setItemForm((current) => ({ ...current, [key]: value }))
 
   return (
-    <main>
+    <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div><p className="island-kicker mb-1">Wedding planning</p><h1 className="display-title mb-1 text-4xl font-semibold">Budget &amp; payments</h1><p className="m-0 max-w-2xl text-sm text-[var(--sea-ink-soft)]">Track estimates alongside actual payments. Vendor quotes stay linked to the supplier, and every payment remains visible.</p></div>
         <Button type="button" onClick={openNewItem}><Plus size={17} /> Add budget item</Button>
@@ -148,8 +149,8 @@ function BudgetPage() {
         <form onSubmit={(event) => void onSaveItem(event)} className="space-y-4">
           <label className="block"><span className="mb-1.5 block text-sm font-bold">Budget item *</span><Input required value={itemForm.name} onChange={(event) => setItemField('name', event.target.value)} placeholder="e.g. Reception catering" /></label>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">Category</span><Select value={itemForm.category} onChange={(value) => setItemField('category', value as BudgetCategory)} options={CATEGORIES.map(([value, label]) => ({ value, label }))} /></label>
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">Vendor</span><Select value={itemForm.vendorId} onChange={(value) => setItemField('vendorId', value)} options={vendorOptions} /></label>
+            <div className="block"><span className="mb-1.5 block text-sm font-bold">Category</span><Select label="Category" value={itemForm.category} onChange={(value) => setItemField('category', value as BudgetCategory)} options={CATEGORIES.map(([value, label]) => ({ value, label }))} /></div>
+            <div className="block"><span className="mb-1.5 block text-sm font-bold">Vendor</span><Select label="Vendor" value={itemForm.vendorId} onChange={(value) => setItemField('vendorId', value)} options={vendorOptions} /></div>
             <label className="block"><span className="mb-1.5 block text-sm font-bold">Estimate *</span><Input required type="number" min="0" step="0.01" value={itemForm.estimatedAmount} onChange={(event) => setItemField('estimatedAmount', event.target.value)} /></label>
             <label className="block"><span className="mb-1.5 block text-sm font-bold">Currency</span><Input maxLength={3} value={itemForm.currency} onChange={(event) => setItemField('currency', event.target.value.toUpperCase())} /></label>
           </div>
@@ -162,7 +163,7 @@ function BudgetPage() {
       <Modal open={paymentModalOpen} title="Record a payment" description="This adds a dated payment entry to the budget item’s history." onClose={() => setPaymentModalOpen(false)}>
         <form onSubmit={(event) => void onRecordPayment(event)} className="space-y-4">
           <label className="block"><span className="mb-1.5 block text-sm font-bold">Amount paid *</span><Input required autoFocus type="number" min="0.01" step="0.01" value={paymentForm.amount} onChange={(event) => setPaymentForm((current) => ({ ...current, amount: event.target.value }))} /></label>
-          <label className="block"><span className="mb-1.5 block text-sm font-bold">Payment date *</span><Input required type="date" value={paymentForm.paymentDate} onChange={(event) => setPaymentForm((current) => ({ ...current, paymentDate: event.target.value }))} /></label>
+          <DateField label="Payment date" required value={paymentForm.paymentDate} onChange={(value) => setPaymentForm((current) => ({ ...current, paymentDate: value }))} />
           <label className="block"><span className="mb-1.5 block text-sm font-bold">Payment method</span><Input value={paymentForm.method} onChange={(event) => setPaymentForm((current) => ({ ...current, method: event.target.value }))} placeholder="Cash, mobile money, bank transfer…" /></label>
           <label className="block"><span className="mb-1.5 block text-sm font-bold">Reference or note</span><Input value={paymentForm.reference} onChange={(event) => setPaymentForm((current) => ({ ...current, reference: event.target.value }))} /></label>
           {error ? <div className="demo-alert demo-alert-danger">{error}</div> : null}
@@ -173,21 +174,19 @@ function BudgetPage() {
       <section className="demo-panel">
         {pageError ? <div className="demo-alert demo-alert-danger mb-4">{pageError}</div> : null}
         {!items ? <TableSkeleton headers={['Budget item', 'Estimate', 'Paid', 'Remaining', '']} rows={7} /> : items.length === 0 ? <EmptyState>Build your wedding budget one supplier or expense at a time. Start with the venue, catering, and cake.</EmptyState> : (
-          <div className="demo-table-shell"><table className="demo-table"><thead><tr><th>Budget item</th><th>Estimate</th><th>Paid</th><th>Remaining</th><th></th></tr></thead>
-            <tbody>{pagination.items.map((item) => {
+          <ResponsiveTable label="Budget items" headers={['Budget item', 'Estimate', 'Paid', 'Remaining', '']}>{pagination.items.map((item) => {
               const remaining = item.estimatedAmount - item.paidAmount
-              return <tr key={item._id}>
-                <td><strong>{item.name}</strong><div className="text-sm text-[var(--sea-ink-soft)]">{[CATEGORIES.find(([value]) => value === item.category)?.[1], item.vendorName].filter(Boolean).join(' · ') || 'No category or supplier'}</div>{item.notes ? <div className="text-sm text-[var(--sea-ink-soft)]">{item.notes}</div> : null}
+              return <tr role="row" key={item._id}>
+                <TableCell><strong>{item.name}</strong><div className="text-sm text-[var(--sea-ink-soft)]">{[CATEGORIES.find(([value]) => value === item.category)?.[1], item.vendorName].filter(Boolean).join(' · ') || 'No category or supplier'}</div>{item.notes ? <div className="text-sm text-[var(--sea-ink-soft)]">{item.notes}</div> : null}
                   <details className="mt-2"><summary className="cursor-pointer text-xs font-semibold text-[#77642b]">Payment history ({item.payments.length})</summary><div className="mt-2 space-y-2">{item.payments.length === 0 ? <p className="m-0 text-xs text-[var(--sea-ink-soft)]">No payments recorded.</p> : item.payments.map((payment) => <div key={payment._id} className="flex items-center justify-between gap-2 text-xs"><span>{payment.paymentDate} · {formatMoney(payment.amount, payment.currency)}{payment.method ? ` · ${payment.method}` : ''}{payment.reference ? ` · ${payment.reference}` : ''}</span>{isAdmin ? <button type="button" className="icon-action icon-action-danger !h-8 !w-8" aria-label="Delete payment record" title="Delete payment" onClick={() => void onDeletePayment(payment._id)}><Delete size={16} /></button> : null}</div>)}</div></details>
-                </td>
-                <td>{formatMoney(item.estimatedAmount, item.currency)}</td><td>{formatMoney(item.paidAmount, item.currency)}</td><td className={remaining < 0 ? 'font-bold text-[#b42318]' : ''}>{formatMoney(remaining, item.currency)}</td>
-                <td className="whitespace-nowrap"><Button type="button" variant="outline" className="!px-3 !py-1.5" onClick={() => openPayment(item._id)}>Record payment</Button><button type="button" aria-label={`Edit ${item.name}`} title="Edit" className="icon-action" onClick={() => openEditItem(item._id)}><Edit size={20} /></button>{isAdmin ? <button type="button" aria-label={`Delete ${item.name}`} title="Delete" className="icon-action icon-action-danger" onClick={() => void onDeleteItem(item._id, item.name)}><Delete size={20} /></button> : null}</td>
+                </TableCell>
+                <TableCell label="Estimate">{formatMoney(item.estimatedAmount, item.currency)}</TableCell><TableCell label="Paid">{formatMoney(item.paidAmount, item.currency)}</TableCell><TableCell label="Remaining" className={remaining < 0 ? 'font-bold text-[#b42318]' : ''}>{formatMoney(remaining, item.currency)}</TableCell>
+                <TableCell className="whitespace-nowrap"><Button type="button" variant="outline" className="!px-3 !py-1.5" onClick={() => openPayment(item._id)}>Record payment</Button><button type="button" aria-label={`Edit ${item.name}`} title="Edit" className="icon-action" onClick={() => openEditItem(item._id)}><Edit size={20} /></button>{isAdmin ? <button type="button" aria-label={`Delete ${item.name}`} title="Delete" className="icon-action icon-action-danger" onClick={() => void onDeleteItem(item._id, item.name)}><Delete size={20} /></button> : null}</TableCell>
               </tr>
-            })}</tbody>
-          </table></div>
+            })}</ResponsiveTable>
         )}
         {items && items.length > 0 ? <Pagination page={pagination.page} pageCount={pagination.pageCount} total={pagination.total} pageSize={pagination.pageSize} onPageChange={pagination.setPage} /> : null}
       </section>
-    </main>
+    </div>
   )
 }

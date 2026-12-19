@@ -1,8 +1,9 @@
+import { DateField } from '../../components/date-time-fields'
 import { useMemo, useState, type FormEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery } from 'convex/react'
 import { api } from '../../../convex/_generated/api'
-import { EmptyState, Pagination, TableSkeleton, usePageSlice } from '../../components/dashboard-ui'
+import { EmptyState, Pagination, TableSkeleton, usePageSlice, ResponsiveTable, TableCell } from '../../components/dashboard-ui'
 import { Delete, Edit, Plus } from '../../components/icons'
 import { Button, Input, Modal, Select, Textarea } from '../../components/ui'
 import { errorMessage, formatMoney, useAuth } from '../../lib/app'
@@ -145,7 +146,7 @@ function VendorsPage() {
   }
 
   return (
-    <main>
+    <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="island-kicker mb-1">Wedding planning</p>
@@ -170,15 +171,15 @@ function VendorsPage() {
         <form onSubmit={(event) => void onSubmit(event)} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block sm:col-span-2"><span className="mb-1.5 block text-sm font-bold">Business or vendor name *</span><Input required value={form.name} onChange={(event) => setField('name', event.target.value)} placeholder="e.g. Golden Hour Events" /></label>
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">Service *</span><Select value={form.category} onChange={(value) => setField('category', value as VendorCategory)} options={CATEGORY_OPTIONS.map(([value, label]) => ({ value, label }))} /></label>
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">Booking stage *</span><Select value={form.status} onChange={(value) => setField('status', value as VendorStatus)} options={STATUS_OPTIONS.map(([value, label]) => ({ value, label }))} /></label>
+            <div className="block"><span className="mb-1.5 block text-sm font-bold">Service *</span><Select label="Service" value={form.category} onChange={(value) => setField('category', value as VendorCategory)} options={CATEGORY_OPTIONS.map(([value, label]) => ({ value, label }))} /></div>
+            <div className="block"><span className="mb-1.5 block text-sm font-bold">Booking stage *</span><Select label="Booking stage" value={form.status} onChange={(value) => setField('status', value as VendorStatus)} options={STATUS_OPTIONS.map(([value, label]) => ({ value, label }))} /></div>
             <label className="block"><span className="mb-1.5 block text-sm font-bold">Contact person</span><Input value={form.contactName} onChange={(event) => setField('contactName', event.target.value)} /></label>
             <label className="block"><span className="mb-1.5 block text-sm font-bold">Phone</span><Input type="tel" value={form.phone} onChange={(event) => setField('phone', event.target.value)} /></label>
             <label className="block"><span className="mb-1.5 block text-sm font-bold">Email</span><Input type="email" value={form.email} onChange={(event) => setField('email', event.target.value)} /></label>
             <label className="block"><span className="mb-1.5 block text-sm font-bold">Website</span><Input type="url" value={form.website} onChange={(event) => setField('website', event.target.value)} placeholder="https://" /></label>
             <label className="block"><span className="mb-1.5 block text-sm font-bold">Quoted amount</span><Input type="number" min="0" step="0.01" value={form.quoteAmount} onChange={(event) => setField('quoteAmount', event.target.value)} placeholder="0.00" /></label>
             <label className="block"><span className="mb-1.5 block text-sm font-bold">Currency</span><Input value={form.currency} onChange={(event) => setField('currency', event.target.value.toUpperCase())} maxLength={3} /></label>
-            <label className="block sm:col-span-2"><span className="mb-1.5 block text-sm font-bold">Next payment or follow-up date</span><Input type="date" value={form.dueDate} onChange={(event) => setField('dueDate', event.target.value)} /></label>
+            <div className="sm:col-span-2"><DateField label="Next payment or follow-up date" value={form.dueDate} onChange={(value) => setField('dueDate', value)} /></div>
             <label className="block sm:col-span-2"><span className="mb-1.5 block text-sm font-bold">Notes</span><Textarea value={form.notes} onChange={(event) => setField('notes', event.target.value)} placeholder="Package details, tasting notes, contract terms…" /></label>
           </div>
           {error ? <div className="demo-alert demo-alert-danger">{error}</div> : null}
@@ -190,30 +191,25 @@ function VendorsPage() {
         {actionError ? <div className="demo-alert demo-alert-danger mb-4">{actionError}</div> : null}
         <div className="mb-4 grid gap-3 sm:grid-cols-3">
           <Input placeholder="Search vendor or contact…" value={search} onChange={(event) => setSearch(event.target.value)} />
-          <Select value={categoryFilter} onChange={setCategoryFilter} options={[{ value: 'ALL', label: 'All services' }, ...CATEGORY_OPTIONS.map(([value, label]) => ({ value, label }))]} />
-          <Select value={statusFilter} onChange={setStatusFilter} options={[{ value: 'ALL', label: 'All stages' }, ...STATUS_OPTIONS.map(([value, label]) => ({ value, label }))]} />
+          <Select label="Filter by service" value={categoryFilter} onChange={setCategoryFilter} options={[{ value: 'ALL', label: 'All services' }, ...CATEGORY_OPTIONS.map(([value, label]) => ({ value, label }))]} />
+          <Select label="Filter by booking stage" value={statusFilter} onChange={setStatusFilter} options={[{ value: 'ALL', label: 'All stages' }, ...STATUS_OPTIONS.map(([value, label]) => ({ value, label }))]} />
         </div>
         {!vendors ? <TableSkeleton headers={['Vendor', 'Service', 'Stage', 'Quote', 'Next date', '']} rows={7} /> : filteredVendors.length === 0 ? (
           <EmptyState>{vendors.length === 0 ? 'Your vendor list is ready. Add the first supplier to start tracking conversations and quotes.' : 'No vendors match these filters.'}</EmptyState>
         ) : (
-          <div className="demo-table-shell">
-            <table className="demo-table">
-              <thead><tr><th>Vendor</th><th>Service</th><th>Stage</th><th>Quote</th><th>Next date</th><th></th></tr></thead>
-              <tbody>{pageVendors.map((vendor) => (
-                <tr key={vendor._id}>
-                  <td><strong>{vendor.name}</strong><div className="text-sm text-[var(--sea-ink-soft)]">{[vendor.contactName, vendor.phone, vendor.email].filter(Boolean).join(' · ') || 'Contact details not added'}</div></td>
-                  <td>{CATEGORY_OPTIONS.find(([key]) => key === vendor.category)?.[1] ?? 'Other'}</td>
-                  <td><span className="demo-pill">{STATUS_OPTIONS.find(([key]) => key === vendor.status)?.[1] ?? vendor.status}</span></td>
-                  <td>{vendor.quoteAmount == null ? '—' : formatMoney(vendor.quoteAmount, vendor.currency ?? 'GHS')}</td>
-                  <td>{vendor.dueDate || '—'}</td>
-                  <td className="whitespace-nowrap"><button type="button" aria-label={`Edit ${vendor.name}`} title="Edit" className="icon-action" onClick={() => startEdit(vendor._id)}><Edit size={20} /></button>{isAdmin ? <button type="button" aria-label={`Delete ${vendor.name}`} title="Delete" className="icon-action icon-action-danger" onClick={() => void onDelete(vendor._id, vendor.name)}><Delete size={20} /></button> : null}</td>
+          <ResponsiveTable label="Vendor list" headers={['Vendor', 'Service', 'Stage', 'Quote', 'Next date', '']}>{pageVendors.map((vendor) => (
+                <tr role="row" key={vendor._id}>
+                  <TableCell><strong>{vendor.name}</strong><div className="text-sm text-[var(--sea-ink-soft)]">{[vendor.contactName, vendor.phone, vendor.email].filter(Boolean).join(' · ') || 'Contact details not added'}</div></TableCell>
+                  <TableCell label="Service">{CATEGORY_OPTIONS.find(([key]) => key === vendor.category)?.[1] ?? 'Other'}</TableCell>
+                  <TableCell label="Stage"><span className="demo-pill">{STATUS_OPTIONS.find(([key]) => key === vendor.status)?.[1] ?? vendor.status}</span></TableCell>
+                  <TableCell label="Quote">{vendor.quoteAmount == null ? '—' : formatMoney(vendor.quoteAmount, vendor.currency ?? 'GHS')}</TableCell>
+                  <TableCell label="Next date">{vendor.dueDate || '—'}</TableCell>
+                  <TableCell className="whitespace-nowrap"><button type="button" aria-label={`Edit ${vendor.name}`} title="Edit" className="icon-action" onClick={() => startEdit(vendor._id)}><Edit size={20} /></button>{isAdmin ? <button type="button" aria-label={`Delete ${vendor.name}`} title="Delete" className="icon-action icon-action-danger" onClick={() => void onDelete(vendor._id, vendor.name)}><Delete size={20} /></button> : null}</TableCell>
                 </tr>
-              ))}</tbody>
-            </table>
-          </div>
+              ))}</ResponsiveTable>
         )}
         {vendors && filteredVendors.length > 0 ? <Pagination page={page} pageCount={pageCount} total={total} pageSize={pageSize} onPageChange={setPage} /> : null}
       </section>
-    </main>
+    </div>
   )
 }

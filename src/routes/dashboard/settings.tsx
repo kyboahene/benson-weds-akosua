@@ -48,9 +48,9 @@ function SettingsPage() {
 
   if (user && user.role !== 'ADMIN') {
     return (
-      <main className="demo-alert">
+      <div className="demo-alert">
         Settings are admin-only. Helpers can register guests and gifts, but only admins change wedding details and the programme.
-      </main>
+      </div>
     )
   }
 
@@ -118,7 +118,7 @@ function SettingsPage() {
   }
 
   return (
-    <main className="space-y-6">
+    <div className="space-y-6">
       <div>
         <h1 className="display-title m-0 text-4xl font-semibold">Settings &amp; Programme</h1>
       </div>
@@ -202,6 +202,6 @@ function SettingsPage() {
           <Refresh size={18} /> Regenerate QR token
         </Button>
       </section>
-    </main>
+    </div>
   )
 }

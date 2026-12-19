@@ -21,7 +21,7 @@ function QrPage() {
   }, [checkinUrl])
 
   return (
-    <main>
+    <div>
       <div className="no-print mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="display-title m-0 text-4xl font-semibold">QR Poster</h1>
@@ -34,14 +34,14 @@ function QrPage() {
       </div>
 
       {settings === undefined ? (
-        <section className="mx-auto max-w-md rounded-[2rem] border-4 border-[#1e3a6e] bg-white px-8 py-10 text-center" aria-busy="true">
+        <section className="dashboard-qr-poster mx-auto max-w-md rounded-[2rem] border-4 border-[#1e3a6e] bg-white text-center" aria-busy="true">
           <span className="sr-only">Loading QR poster</span>
           <Skeleton className="mx-auto h-3 w-24" />
-          <Skeleton className="mx-auto mt-6 h-24 w-64" />
-          <Skeleton className="mx-auto mt-4 h-4 w-40" />
-          <Skeleton className="mx-auto mt-2 h-4 w-32" />
-          <Skeleton className="mx-auto my-6 h-64 w-64 rounded-xl" />
-          <Skeleton className="mx-auto h-4 w-48" />
+          <Skeleton className="mx-auto mt-6 h-24 w-64 max-w-full" />
+          <Skeleton className="mx-auto mt-4 h-4 w-40 max-w-full" />
+          <Skeleton className="mx-auto mt-2 h-4 w-32 max-w-full" />
+          <Skeleton className="mx-auto my-6 aspect-square w-64 max-w-full rounded-xl" />
+          <Skeleton className="mx-auto h-4 w-48 max-w-full" />
           <Skeleton className="mx-auto mt-3 h-3 w-full" />
         </section>
       ) : settings === null ? (
@@ -49,7 +49,7 @@ function QrPage() {
           <EmptyState>Wedding details are not set up yet. Add them in Settings before creating a QR poster.</EmptyState>
         </section>
       ) : (
-        <section className="mx-auto max-w-md rounded-[2rem] border-4 border-[#1e3a6e] bg-white px-8 py-10 text-center text-[#16294d] shadow-xl">
+        <section className="dashboard-qr-poster mx-auto max-w-md rounded-[2rem] border-4 border-[#1e3a6e] bg-white text-center text-[#16294d] shadow-xl">
           <p className="island-kicker">Welcome</p>
           <h2 className="display-title mt-2 text-3xl font-semibold leading-tight">
             {settings.groomName}
@@ -62,7 +62,7 @@ function QrPage() {
           {qrDataUrl ? (
             <img src={qrDataUrl} alt="QR code for guest registration" draggable={false} onContextMenu={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()} className="mx-auto my-6 w-64 max-w-full select-none" />
           ) : (
-            <Skeleton className="mx-auto my-6 h-64 w-64 max-w-full rounded-xl" />
+            <Skeleton className="mx-auto my-6 aspect-square w-64 max-w-full rounded-xl" />
           )}
 
           <p className="font-bold">1. Scan this code</p>
@@ -73,6 +73,6 @@ function QrPage() {
           <p className="mt-3 text-xs italic">“…I have found the one whom my soul loves.” — Song of Solomon 3:4</p>
         </section>
       )}
-    </main>
+    </div>
   )
 }

@@ -30,15 +30,15 @@ function OverviewPage() {
   }
 
   return (
-    <main>
+    <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="display-title m-0 text-4xl font-semibold">The wedding desk</h1>
         </div>
-        <div className="flex gap-2">{!isRegistrar ? <Link to="/dashboard/planning" className="demo-button demo-button-secondary no-underline hover:no-underline"><Calendar size={16} /> Planning</Link> : null}<Link to="/dashboard/guest-form" search={{ guestId: undefined }} className="demo-button no-underline hover:no-underline"><Users size={16} /> Register</Link></div>
+        <div className="flex flex-wrap gap-2">{!isRegistrar ? <Link to="/dashboard/planning" className="demo-button demo-button-secondary no-underline hover:no-underline"><Calendar size={16} /> Planning</Link> : null}<Link to="/dashboard/guest-form" search={{ guestId: undefined }} className="demo-button no-underline hover:no-underline"><Users size={16} /> Register</Link></div>
       </div>
 
-      <section className="dashboard-summary grid sm:grid-cols-2 lg:grid-cols-4">
+      <section className="dashboard-summary">
         <StatCard
           label="Guests registered"
           value={String(stats.totalGuests)}
@@ -61,7 +61,7 @@ function OverviewPage() {
         /> : null}
       </section>
 
-      <section className="mt-6 grid gap-4 lg:grid-cols-2">
+      <section className="dashboard-overview-columns mt-6">
         {!isRegistrar ? <article className="demo-panel">
           <h2 className="demo-section-title mb-3">Guests by side</h2>
           {Object.keys(stats.bySide).length === 0 ? (
@@ -99,6 +99,6 @@ function OverviewPage() {
           )}
         </article>
       </section>
-    </main>
+    </div>
   )
 }

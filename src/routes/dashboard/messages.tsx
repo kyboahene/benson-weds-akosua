@@ -24,7 +24,7 @@ function MessagesPage() {
   const recipientPagination = usePageSlice(recipientRows, 10, openCampaign ?? '')
 
   return (
-    <main>
+    <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="display-title mb-1 text-4xl font-semibold">SMS Messages</h1>
@@ -96,6 +96,6 @@ function MessagesPage() {
         )}
         {campaigns && campaigns.length > 0 ? <Pagination page={page} pageCount={pageCount} total={total} pageSize={pageSize} onPageChange={setPage} /> : null}
       </section>
-    </main>
+    </div>
   )
 }

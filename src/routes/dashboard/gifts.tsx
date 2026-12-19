@@ -2,7 +2,7 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery } from 'convex/react'
 import { api } from '../../../convex/_generated/api'
 import { formatDateTime, formatMoney, useAuth } from '../../lib/app'
-import { EmptyState, Pagination, Skeleton, TableSkeleton, usePageSlice } from '../../components/dashboard-ui'
+import { EmptyState, Pagination, Skeleton, TableSkeleton, usePageSlice, ResponsiveTable, TableCell } from '../../components/dashboard-ui'
 import { Delete, Edit, Plus } from '../../components/icons'
 
 export const Route = createFileRoute('/dashboard/gifts')({ component: GiftsPage })
@@ -17,7 +17,7 @@ function GiftsPage() {
   const { page, setPage, pageCount, pageSize, total, items: pageGifts } = usePageSlice(giftRows)
 
   return (
-    <main>
+    <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="display-title mb-1 text-4xl font-semibold">Gifts</h1>
@@ -49,15 +49,10 @@ function GiftsPage() {
         ) : data.gifts.length === 0 ? (
           <EmptyState><p className="m-0">No gifts recorded yet. Tap <strong>Record a gift</strong> when the first one arrives.</p></EmptyState>
         ) : (
-          <div className="demo-table-shell">
-            <table className="demo-table">
-              <thead>
-                <tr><th>Donor</th><th>For</th><th>Gift</th><th>Value</th><th>Received</th><th></th></tr>
-              </thead>
-              <tbody>
+          <ResponsiveTable label="Gift list" headers={['Donor', 'For', 'Gift', 'Value', 'Received', '']}>
                 {pageGifts.map((g: any) => (
-                  <tr key={g._id}>
-                    <td>
+                  <tr role="row" key={g._id}>
+                    <TableCell>
                       <strong>{g.donorName}</strong>
                       <div className="text-sm text-[var(--sea-ink-soft)]">
                         {g.donorType === 'ORGANIZATION'
@@ -67,12 +62,12 @@ function GiftsPage() {
                             : `Individual donor${g.donorPhone ? ` · ${g.donorPhone}` : ''} · not linked to a guest`}
                       </div>
                       {g.notes ? <div className="text-sm text-[var(--sea-ink-soft)]">{g.notes}</div> : null}
-                    </td>
-                    <td>{g.recipient === 'BRIDE' ? 'Bride' : g.recipient === 'GROOM' ? 'Groom' : g.recipient === 'BOTH' ? 'Both' : 'Not specified'}</td>
-                    <td>{g.description} <span className="demo-pill">{g.category}</span></td>
-                    <td>{g.category === 'CASH' ? formatMoney(g.amount ?? 0, g.currency ?? 'GHS') : '—'}</td>
-                    <td className="whitespace-nowrap text-sm">{formatDateTime(g.receivedAt)}</td>
-                    <td className="whitespace-nowrap">
+                    </TableCell>
+                    <TableCell label="For">{g.recipient === 'BRIDE' ? 'Bride' : g.recipient === 'GROOM' ? 'Groom' : g.recipient === 'BOTH' ? 'Both' : 'Not specified'}</TableCell>
+                    <TableCell label="Gift">{g.description} <span className="demo-pill">{g.category}</span></TableCell>
+                    <TableCell label="Value">{g.category === 'CASH' ? formatMoney(g.amount ?? 0, g.currency ?? 'GHS') : '—'}</TableCell>
+                    <TableCell label="Received" className="whitespace-nowrap text-sm">{formatDateTime(g.receivedAt)}</TableCell>
+                    <TableCell className="whitespace-nowrap">
                       <Link to="/dashboard/gift-form" search={{ giftId: g._id, guestId: undefined }} className="icon-action" aria-label={`Edit gift from ${g.donorName}`} title="Edit">
                         <Edit size={20} />
                       </Link>
@@ -84,15 +79,13 @@ function GiftsPage() {
                           <Delete size={20} />
                         </button>
                       ) : null}
-                    </td>
+                    </TableCell>
                   </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </ResponsiveTable>
         )}
         {data && giftRows.length > 0 ? <Pagination page={page} pageCount={pageCount} total={total} pageSize={pageSize} onPageChange={setPage} /> : null}
       </section>
-    </main>
+    </div>
   )
 }

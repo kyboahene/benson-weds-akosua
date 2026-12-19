@@ -1,5 +1,5 @@
 import { ATTENDING_FOR_OPTIONS, type AttendingFor } from '../lib/app'
-import { FieldLabel, Input, Select, Textarea } from './ui'
+import { FieldLabel, Input, NativeSelect, Select, Textarea } from './ui'
 
 export type GuestFormValue = {
   fullName: string
@@ -42,6 +42,7 @@ export function GuestFields({
   onChange: (v: GuestFormValue) => void
   stagger?: boolean
 }) {
+  const Choice = stagger ? NativeSelect : Select
   const set = <K extends keyof GuestFormValue>(key: K, val: GuestFormValue[K]) =>
     onChange({ ...value, [key]: val })
   const isRelationshipPreset = (RELATIONSHIP_OPTIONS as readonly string[]).includes(value.relationship)
@@ -97,7 +98,8 @@ export function GuestFields({
       </div>
       <div className="sm:col-span-2">
         <FieldLabel>Who are you here for? *</FieldLabel>
-        <Select
+        <Choice
+          label="Who are you here for?"
           value={value.attendingFor}
           onChange={(v) => set('attendingFor', v as AttendingFor | '')}
           options={ATTENDING_FOR_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
@@ -106,7 +108,8 @@ export function GuestFields({
       </div>
       <div className="sm:col-span-2">
         <FieldLabel>Your relationship to the couple (optional)</FieldLabel>
-        <Select
+        <Choice
+          label="Relationship to the couple"
           value={relationshipChoice}
           onChange={(relationship) => set('relationship', relationship)}
           options={RELATIONSHIP_OPTIONS.map((relationship) => ({ value: relationship, label: relationship }))}

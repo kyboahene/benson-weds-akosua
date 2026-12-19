@@ -86,7 +86,7 @@ function MessageFormPage() {
   const segments = Math.max(1, Math.ceil(body.length / 160))
 
   return (
-    <main className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-3xl">
       <Link to="/dashboard/messages" className="mb-5 inline-flex items-center gap-2 text-sm font-semibold no-underline">
         <ArrowLeft size={16} /> Back to SMS messages
       </Link>
@@ -114,9 +114,9 @@ function MessageFormPage() {
               {body.length} characters · ~{segments} SMS segment{segments === 1 ? '' : 's'} per guest
             </span>
           </label>
-          <label className="block">
+          <div className="block">
             <span className="mb-1 block text-sm font-bold">Send to</span>
-            <Select
+            <Select label="Send to"
               value={scope}
               onChange={(value) => setScope(value as Scope)}
               options={[
@@ -126,23 +126,23 @@ function MessageFormPage() {
                 { value: 'SELECTED', label: 'Selected people' },
               ]}
             />
-          </label>
+          </div>
           {scope === 'GROUP' ? (
-            <label className="block">
+            <div className="block">
               <span className="mb-1 block text-sm font-bold">Group *</span>
-              {groups === undefined ? <Skeleton className="h-11 w-full rounded-xl" /> : <Select
+              {groups === undefined ? <Skeleton className="h-11 w-full rounded-xl" /> : <Select label="Group"
                 value={groupId}
                 onChange={setGroupId}
                 placeholder="Choose a group…"
                 options={(groups ?? []).map((group: any) => ({ value: group._id, label: `${group.name} (${group.memberCount})` }))}
               />}
-            </label>
+            </div>
           ) : null}
           {scope === 'RSVP' ? (
-            <label className="block">
+            <div className="block">
               <span className="mb-1 block text-sm font-bold">RSVP status *</span>
-              <Select value={rsvpStatus} onChange={(value) => setRsvpStatus(value as RsvpStatus)} options={[{ value: 'PENDING', label: 'Awaiting RSVP' }, { value: 'CONFIRMED', label: 'Confirmed' }, { value: 'DECLINED', label: 'Declined' }]} />
-            </label>
+              <Select label="RSVP status" value={rsvpStatus} onChange={(value) => setRsvpStatus(value as RsvpStatus)} options={[{ value: 'PENDING', label: 'Awaiting RSVP' }, { value: 'CONFIRMED', label: 'Confirmed' }, { value: 'DECLINED', label: 'Declined' }]} />
+            </div>
           ) : null}
           {scope === 'SELECTED' ? (
             <div onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setPickerOpen(false) }}>
@@ -206,6 +206,6 @@ function MessageFormPage() {
           </Button>
         </div>
       </form>
-    </main>
+    </div>
   )
 }

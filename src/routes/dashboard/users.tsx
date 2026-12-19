@@ -4,7 +4,7 @@ import { useAction, useMutation, useQuery } from 'convex/react'
 import { api } from '../../../convex/_generated/api'
 import { errorMessage, useAuth } from '../../lib/app'
 import { ROLE_OPTIONS, roleLabel } from '../../lib/permissions'
-import { EmptyState, Pagination, TableSkeleton, usePageSlice } from '../../components/dashboard-ui'
+import { EmptyState, Pagination, TableSkeleton, usePageSlice, ResponsiveTable, TableCell } from '../../components/dashboard-ui'
 import { Plus, UserCheck, UserMinus } from '../../components/icons'
 import { Button, Input, Modal, Select } from '../../components/ui'
 
@@ -30,7 +30,7 @@ function UsersPage() {
   const { page, setPage, pageCount, pageSize, total, items: pageUsers } = usePageSlice(userRows)
 
   if (user && user.role !== 'ADMIN') {
-    return <main className="demo-alert">Team users are managed by admins only.</main>
+    return <div className="demo-alert">Team users are managed by admins only.</div>
   }
 
   async function onSubmit(ev: FormEvent) {
@@ -66,7 +66,7 @@ function UsersPage() {
   }
 
   return (
-    <main>
+    <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="display-title mb-1 text-4xl font-semibold">Team Users</h1>
@@ -99,14 +99,14 @@ function UsersPage() {
               <span className="mb-1.5 block text-sm font-bold">Password * (min. 6 characters)</span>
               <Input type="password" required minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" />
             </label>
-            <label className="block">
+            <div className="block">
               <span className="mb-1.5 block text-sm font-bold">Role *</span>
-              <Select
+              <Select label="Role"
                 value={role}
                 onChange={(value) => setRole(value as typeof role)}
                 options={ROLE_OPTIONS.map((option) => ({ ...option }))}
               />
-            </label>
+            </div>
           </div>
           {error ? <div className="demo-alert demo-alert-danger mt-4">{error}</div> : null}
           <div className="mt-6 flex justify-end gap-2">
@@ -125,22 +125,19 @@ function UsersPage() {
         ) : (
           userRows.length === 0 ? <EmptyState>No team accounts yet.</EmptyState> : (
             <>
-              <div className="demo-table-shell">
-                <table className="demo-table">
-                  <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead>
-                  <tbody>
+              <ResponsiveTable label="Team users" headers={['Name', 'Email', 'Role', 'Status', '']}>
                     {pageUsers.map((u: any) => (
-                      <tr key={u._id}>
-                        <td><strong>{u.name}</strong></td>
-                        <td>{u.email}</td>
-                        <td><Select
+                      <tr role="row" key={u._id}>
+                        <TableCell><strong>{u.name}</strong></TableCell>
+                        <TableCell label="Email">{u.email}</TableCell>
+                        <TableCell label="Role"><Select label={`Role for ${u.name}`}
                           value={u.role === 'HELPER' ? 'REGISTRAR' : u.role}
                           onChange={(value) => void onChangeRole(u._id, value as 'ADMIN' | 'ORGANIZER' | 'REGISTRAR')}
                           options={ROLE_OPTIONS.map((option) => ({ ...option }))}
                           disabled={!token || u._id === user?._id}
-                        /></td>
-                        <td>{u.isActive ? 'Active' : 'Deactivated'}</td>
-                        <td>
+                        /></TableCell>
+                        <TableCell label="Status">{u.isActive ? 'Active' : 'Deactivated'}</TableCell>
+                        <TableCell>
                           <button
                             type="button"
                             className="icon-action"
@@ -154,17 +151,15 @@ function UsersPage() {
                           >
                             {u.isActive ? <UserMinus size={20} /> : <UserCheck size={20} />}
                           </button>
-                        </td>
+                        </TableCell>
                       </tr>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </ResponsiveTable>
               <Pagination page={page} pageCount={pageCount} total={total} pageSize={pageSize} onPageChange={setPage} />
             </>
           )
         )}
       </section>
-    </main>
+    </div>
   )
 }

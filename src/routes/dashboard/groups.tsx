@@ -43,7 +43,7 @@ function GroupsPage() {
   }
 
   return (
-    <main>
+    <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="display-title mb-1 text-4xl font-semibold">Groups</h1>
@@ -109,6 +109,6 @@ function GroupsPage() {
           </>
         )}
       </section>
-    </main>
+    </div>
   )
 }

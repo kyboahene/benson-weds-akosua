@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery } from 'convex/react'
 import { api } from '../../../convex/_generated/api'
-import { Pagination, TableSkeleton, usePageSlice } from '../../components/dashboard-ui'
+import { Pagination, TableSkeleton, usePageSlice, ResponsiveTable, TableCell } from '../../components/dashboard-ui'
 import { Delete, Download, Edit, UserPlus } from '../../components/icons'
 import { Button, Input, Select } from '../../components/ui'
 
@@ -112,7 +112,7 @@ function GuestsPage() {
   }
 
   return (
-    <main>
+    <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="display-title mb-1 text-4xl font-semibold">Guests</h1>
@@ -130,13 +130,14 @@ function GuestsPage() {
       {error ? <div className="demo-alert demo-alert-danger mb-4">{error}</div> : null}
 
       <section className="demo-panel">
-        <div className="mb-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="guest-filters mb-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <Input
             placeholder="Search name, phone, email…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
           <Select
+            label="Filter by side"
             value={sideFilter}
             onChange={setSideFilter}
             options={[
@@ -145,15 +146,17 @@ function GuestsPage() {
             ]}
           />
           <Select
+            label="Filter by registration source"
             value={sourceFilter}
             onChange={setSourceFilter}
             options={[
-              { value: 'ALL', label: 'QR + Manual' },
+              { value: 'ALL', label: 'All sources' },
               { value: 'QR_SCAN', label: 'QR scan only' },
               { value: 'MANUAL', label: 'Manual only' },
             ]}
           />
           <Select
+            label="Filter by group"
             value={groupFilter}
             onChange={setGroupFilter}
             options={[
@@ -162,10 +165,11 @@ function GuestsPage() {
             ]}
           />
           <Select
+            label="Filter by RSVP"
             value={rsvpFilter}
             onChange={setRsvpFilter}
             options={[
-              { value: 'ALL', label: 'All RSVP states' },
+              { value: 'ALL', label: 'All RSVPs' },
               { value: 'PENDING', label: 'Awaiting RSVP' },
               { value: 'CONFIRMED', label: 'Confirmed' },
               { value: 'DECLINED', label: 'Declined' },
@@ -178,38 +182,25 @@ function GuestsPage() {
         ) : guests.length === 0 ? (
           <p className="text-[var(--sea-ink-soft)]">No guests match. New QR scans appear here instantly.</p>
         ) : (
-          <div className="demo-table-shell">
-            <table className="demo-table">
-              <thead>
-                <tr>
-                  <th>Guest</th>
-                  <th>Here for</th>
-                  <th>RSVP</th>
-                  <th>Source</th>
-                  <th>Groups</th>
-                  <th>Registered</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
+          <ResponsiveTable label="Guest list" headers={['Guest', 'Here for', 'RSVP', 'Source', 'Groups', 'Registered', '']}>
                 {pageGuests.map((g) => (
-                  <tr key={g._id}>
-                    <td>
+                  <tr role="row" key={g._id}>
+                    <TableCell>
                       <strong>{g.fullName}</strong>
                       <div className="text-sm text-[var(--sea-ink-soft)]">
                         {g.phone}
                         {g.partySize > 1 ? ` · party of ${g.partySize}` : ''}
                         {g.relationship ? ` · ${g.relationship}` : ''}
                       </div>
-                    </td>
-                    <td>{attendingForLabel(g.attendingFor)}</td>
-                    <td><span className="demo-pill">{g.rsvpStatus === 'CONFIRMED' ? 'Confirmed' : g.rsvpStatus === 'DECLINED' ? 'Declined' : 'Awaiting'}</span></td>
-                    <td><span className="demo-pill">{g.source === 'QR_SCAN' ? 'QR scan' : 'Manual'}</span></td>
-                    <td className="text-sm">
+                    </TableCell>
+                    <TableCell label="Here for">{attendingForLabel(g.attendingFor)}</TableCell>
+                    <TableCell label="RSVP"><span className="demo-pill">{g.rsvpStatus === 'CONFIRMED' ? 'Confirmed' : g.rsvpStatus === 'DECLINED' ? 'Declined' : 'Awaiting'}</span></TableCell>
+                    <TableCell label="Source"><span className="demo-pill">{g.source === 'QR_SCAN' ? 'QR scan' : 'Manual'}</span></TableCell>
+                    <TableCell label="Groups" className="text-sm">
                       {g.groupIds.map((id) => groupName.get(id)).filter(Boolean).join(', ') || '—'}
-                    </td>
-                    <td className="whitespace-nowrap text-sm">{formatDateTime(g.createdAt)}</td>
-                    <td className="whitespace-nowrap">
+                    </TableCell>
+                    <TableCell label="Registered" className="whitespace-nowrap text-sm">{formatDateTime(g.createdAt)}</TableCell>
+                    <TableCell className="whitespace-nowrap">
                       <Link to="/dashboard/guest-form" search={{ guestId: g._id }} aria-label={`Edit ${g.fullName}`} title="Edit" className="icon-action">
                         <Edit size={20} />
                       </Link>
@@ -218,15 +209,13 @@ function GuestsPage() {
                           <Delete size={20} />
                         </button>
                       ) : null}
-                    </td>
+                    </TableCell>
                   </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </ResponsiveTable>
         )}
         {guests && guests.length > 0 ? <Pagination page={page} pageCount={pageCount} total={total} pageSize={pageSize} onPageChange={setPage} /> : null}
       </section>
-    </main>
+    </div>
   )
 }

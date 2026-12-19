@@ -145,16 +145,16 @@ function GuestFormPage() {
   if (guestId && !guests) return <FormSkeleton fields={8} />
   if (guestId && guests && !guest) {
     return (
-      <main className="demo-panel">
+      <div className="demo-panel">
         <h1 className="display-title m-0 text-3xl font-semibold">Guest not found</h1>
         <p className="text-[var(--sea-ink-soft)]">This guest may have been removed from the list.</p>
         <Link to="/dashboard/guests" className="demo-button no-underline">Back to guests</Link>
-      </main>
+      </div>
     )
   }
 
   return (
-    <main className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-3xl">
       <Link to="/dashboard/guests" className="mb-5 inline-flex items-center gap-2 text-sm font-semibold no-underline">
         <ArrowLeft size={16} /> Back to guests
       </Link>
@@ -169,7 +169,7 @@ function GuestFormPage() {
         <section className="mt-6 border-t border-[var(--line)] pt-5">
           <h2 className="demo-section-title mb-4">RSVP &amp; guest needs</h2>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">Attendance</span><Select value={rsvpStatus} onChange={(value) => setRsvpStatus(value as typeof rsvpStatus)} options={[{ value: 'PENDING', label: 'Awaiting RSVP' }, { value: 'CONFIRMED', label: 'Confirmed' }, { value: 'DECLINED', label: 'Declined' }]} /></label>
+            <div className="block"><span className="mb-1.5 block text-sm font-bold">Attendance</span><Select label="Attendance" value={rsvpStatus} onChange={(value) => setRsvpStatus(value as typeof rsvpStatus)} options={[{ value: 'PENDING', label: 'Awaiting RSVP' }, { value: 'CONFIRMED', label: 'Confirmed' }, { value: 'DECLINED', label: 'Declined' }]} /></div>
             <label className="block"><span className="mb-1.5 block text-sm font-bold">Meal preference</span><Input value={mealPreference} onChange={(event) => setMealPreference(event.target.value)} placeholder="Menu choice or meal name" /></label>
             <label className="block"><span className="mb-1.5 block text-sm font-bold">Dietary requirements</span><Input value={dietaryNotes} onChange={(event) => setDietaryNotes(event.target.value)} placeholder="Allergies, vegetarian, halal…" /></label>
             <label className="block"><span className="mb-1.5 block text-sm font-bold">Accessibility needs</span><Input value={accessibilityNeeds} onChange={(event) => setAccessibilityNeeds(event.target.value)} placeholder="Step-free access, hearing support…" /></label>
@@ -269,6 +269,6 @@ function GuestFormPage() {
           </Button>
         </div>
       </form>
-    </main>
+    </div>
   )
 }

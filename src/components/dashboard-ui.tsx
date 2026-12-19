@@ -1,31 +1,58 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode, type TdHTMLAttributes } from 'react'
 import { ChevronLeft, ChevronRight } from './icons'
 
 export function Skeleton({ className = '' }: { className?: string }) {
   return <span aria-hidden="true" className={`block animate-pulse motion-reduce:animate-none rounded bg-[#16294d]/[0.08] ${className}`} />
 }
 
-export function TableSkeleton({ headers, rows = 8 }: { headers: string[]; rows?: number }) {
+export function ResponsiveTable({
+  label,
+  headers,
+  children,
+  busy = false,
+}: {
+  label: string
+  headers: string[]
+  children: ReactNode
+  busy?: boolean
+}) {
   return (
-    <div className="demo-table-shell" aria-busy="true" aria-live="polite">
-      <span className="sr-only">Loading table data</span>
-      <table className="demo-table" aria-hidden="true">
-        <thead>
-          <tr>{headers.map((header) => <th key={header || 'actions'}>{header || <span className="sr-only">Actions</span>}</th>)}</tr>
+    <div className="demo-table-shell dashboard-table-shell" aria-busy={busy || undefined}>
+      {busy ? <span className="sr-only" role="status">Loading {label.toLowerCase()}</span> : null}
+      <table className="demo-table dashboard-table" role="table" aria-label={label} aria-hidden={busy || undefined}>
+        <thead role="rowgroup">
+          <tr role="row">{headers.map((header) => (
+            <th scope="col" role="columnheader" key={header || 'actions'}>{header || <span className="sr-only">Actions</span>}</th>
+          ))}</tr>
         </thead>
-        <tbody>
-          {Array.from({ length: rows }, (_, row) => (
-            <tr key={row}>
-              {headers.map((header, column) => (
-                <td key={`${header}-${column}`}>
-                  {header ? <Skeleton className={`h-4 ${column === 0 ? 'w-3/4' : 'w-2/3'}`} /> : <Skeleton className="h-8 w-8 rounded-md" />}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
+        <tbody role="rowgroup">{children}</tbody>
       </table>
     </div>
+  )
+}
+
+export function TableCell({ label, children, ...props }: TdHTMLAttributes<HTMLTableCellElement> & { label?: string }) {
+  return (
+    <td {...props} role="cell">
+      {label ? <span aria-hidden="true" className="dashboard-cell-label">{label}</span> : null}
+      {children}
+    </td>
+  )
+}
+
+export function TableSkeleton({ headers, rows = 8 }: { headers: string[]; rows?: number }) {
+  return (
+    <ResponsiveTable label="Table data" headers={headers} busy>
+      {Array.from({ length: rows }, (_, row) => (
+        <tr key={row} role="row">
+          {headers.map((header, column) => (
+            <TableCell key={header || 'actions'}>
+              {header ? <Skeleton className={`h-4 ${column === 0 ? 'w-3/4' : 'w-full'}`} /> : <Skeleton className="h-8 w-8 rounded-md" />}
+            </TableCell>
+          ))}
+        </tr>
+      ))}
+    </ResponsiveTable>
   )
 }
 
@@ -92,13 +119,13 @@ export function DashboardBrandLoader() {
 
 export function DashboardOverviewSkeleton() {
   return (
-    <main aria-busy="true" aria-live="polite">
+    <div aria-busy="true" aria-live="polite">
       <span className="sr-only">Loading dashboard overview</span>
       <div className="mb-6 flex items-end justify-between gap-3" aria-hidden="true">
         <Skeleton className="h-10 w-64" />
         <Skeleton className="h-10 w-32 rounded-full" />
       </div>
-      <section className="dashboard-summary grid sm:grid-cols-2 lg:grid-cols-4" aria-hidden="true">
+      <section className="dashboard-summary" aria-hidden="true">
         {Array.from({ length: 4 }, (_, index) => (
           <div key={index} className="dashboard-stat">
             <Skeleton className="mb-3 h-3 w-28" />
@@ -107,7 +134,7 @@ export function DashboardOverviewSkeleton() {
           </div>
         ))}
       </section>
-      <section className="mt-6 grid gap-4 lg:grid-cols-2" aria-hidden="true">
+      <section className="dashboard-overview-columns mt-6" aria-hidden="true">
         {Array.from({ length: 2 }, (_, index) => (
           <article key={index} className="demo-panel">
             <Skeleton className="mb-4 h-5 w-40" />
@@ -115,7 +142,7 @@ export function DashboardOverviewSkeleton() {
           </article>
         ))}
       </section>
-    </main>
+    </div>
   )
 }
 
@@ -147,17 +174,18 @@ export function Pagination({
     <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
       <p className="m-0 text-sm text-[var(--sea-ink-soft)]" aria-live="polite">Showing {first}–{last} of {total}</p>
       {pageCount > 1 ? (
-        <nav aria-label="Pagination" className="flex items-center gap-1">
+        <nav aria-label="Pagination" className="dashboard-pagination">
           <button type="button" aria-label="Previous page" disabled={page <= 1} onClick={() => onPageChange(page - 1)} className="page-control">
             <ChevronLeft size={18} aria-hidden="true" />
           </button>
           {pages.map((value, index) => value === 'gap' ? (
-            <span key={`gap-${index}`} aria-hidden="true" className="px-1 text-sm text-[var(--sea-ink-soft)]">…</span>
+            <span key={`gap-${index}`} aria-hidden="true" className="dashboard-pagination-number px-1 text-sm text-[var(--sea-ink-soft)]">…</span>
           ) : (
-            <button key={value} type="button" aria-label={`Page ${value}`} aria-current={value === page ? 'page' : undefined} onClick={() => onPageChange(value)} className={`page-control ${value === page ? 'page-control-current' : ''}`}>
+            <button key={value} type="button" aria-label={`Page ${value}`} aria-current={value === page ? 'page' : undefined} onClick={() => onPageChange(value)} className={`page-control dashboard-pagination-number ${value === page ? 'page-control-current' : ''}`}>
               {value}
             </button>
           ))}
+          <span className="dashboard-pagination-position">Page {page} of {pageCount}</span>
           <button type="button" aria-label="Next page" disabled={page >= pageCount} onClick={() => onPageChange(page + 1)} className="page-control">
             <ChevronRight size={18} aria-hidden="true" />
           </button>

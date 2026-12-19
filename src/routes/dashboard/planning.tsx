@@ -1,8 +1,9 @@
+import { DateField, TimeField } from '../../components/date-time-fields'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery } from 'convex/react'
 import { api } from '../../../convex/_generated/api'
-import { EmptyState, Pagination, Skeleton, TableSkeleton, usePageSlice } from '../../components/dashboard-ui'
+import { EmptyState, Pagination, Skeleton, TableSkeleton, usePageSlice, ResponsiveTable, TableCell } from '../../components/dashboard-ui'
 import { Delete, Edit, Plus } from '../../components/icons'
 import { Button, Input, Modal, Select, Textarea } from '../../components/ui'
 import { errorMessage, useAuth } from '../../lib/app'
@@ -51,6 +52,7 @@ function PlanningPage() {
   const [pageError, setPageError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [statusFilter, setStatusFilter] = useState('ALL')
+  const [view, setView] = useState<'tasks' | 'schedule'>('tasks')
   const [daySheetOpen, setDaySheetOpen] = useState(false)
   const [nowTime, setNowTime] = useState(() => formatHHMM(new Date()))
 
@@ -60,7 +62,10 @@ function PlanningPage() {
   }, [])
 
   const currentMoment = useMemo(
-    () => (moments ?? []).find((m) => m.startTime <= nowTime && (!m.endTime || nowTime < m.endTime)),
+    () => (moments ?? []).filter((moment, index, schedule) => {
+      const end = moment.endTime || schedule[index + 1]?.startTime
+      return moment.startTime <= nowTime && (end ? nowTime < end : moment.startTime === nowTime)
+    }).at(-1),
     [moments, nowTime],
   )
   const nextMoment = useMemo(
@@ -184,15 +189,21 @@ function PlanningPage() {
   const momentOptions = [{ value: '', label: 'No schedule item linked' }, ...(moments ?? []).map((moment) => ({ value: moment._id, label: `${moment.startTime} · ${moment.title}` }))]
 
   return (
-    <main>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <section aria-labelledby="planning-title">
+      <header className="workspace-heading">
         <div>
-          <h1 className="m-0 mb-1 text-2xl font-bold text-[#17263F]">Tasks &amp; schedule</h1>
-          <p className="m-0 max-w-2xl text-sm text-[var(--sea-ink-soft)]">First, the jobs to finish before the wedding. Then, the running order of the wedding day itself, in clock order — what happens, when, where, and who is responsible.</p>
+          <h1 id="planning-title">Tasks &amp; schedule</h1>
+          <p>Plan what needs doing before the wedding and what happens on the day.</p>
         </div>
+        <Button type="button" onClick={view === 'tasks' ? openNewTask : openNewMoment}><Plus size={18} /> {view === 'tasks' ? 'Add task' : 'Add schedule item'}</Button>
+      </header>
+      <div className="workspace-switch" role="group" aria-label="Planning view">
+        <button type="button" aria-pressed={view === 'tasks'} onClick={() => setView('tasks')}>Planning tasks</button>
+        <button type="button" aria-pressed={view === 'schedule'} onClick={() => setView('schedule')}>Wedding-day schedule</button>
       </div>
+      {pageError ? <div className="demo-alert demo-alert-danger mb-4" role="alert">{pageError}</div> : null}
 
-      {daySheetOpen ? (
+      {view === 'schedule' && daySheetOpen ? (
         <section className="demo-panel mb-6" aria-label="Wedding-day sheet">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -205,7 +216,7 @@ function PlanningPage() {
             </div>
           </div>
           {!moments ? <Skeleton className="h-24 w-full rounded-xl" /> : moments.length === 0 ? (
-            <p className="m-0 text-sm text-[var(--sea-ink-soft)]">No schedule moments yet. Add the ceremony, reception, and vendor arrival times on the right, then this sheet fills itself.</p>
+            <p className="m-0 text-sm text-[var(--sea-ink-soft)]">Add your first schedule item to build the day sheet.</p>
           ) : (
             <ol className="print-sheet m-0 space-y-2 p-0">
               {moments.map((moment) => {
@@ -227,38 +238,31 @@ function PlanningPage() {
         </section>
       ) : null}
 
-      <div className="flex flex-col gap-6">
+      {view === 'tasks' ? (
         <section className="demo-panel min-w-0">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div><h2 className="demo-section-title m-0">Planning tasks</h2><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">Assign an owner, due date, vendor, or wedding-day moment.</p></div>
-            <Button type="button" onClick={openNewTask}><Plus size={16} /> Add task</Button>
-          </div>
-          <div className="mb-4 max-w-xs"><Select value={statusFilter} onChange={setStatusFilter} options={[{ value: 'ALL', label: 'All task stages' }, ...TASK_STATUS.map(([value, label]) => ({ value, label }))]} /></div>
-          {pageError ? <div className="demo-alert demo-alert-danger mb-4">{pageError}</div> : null}
+          <div className="mb-4 max-w-xs"><Select label="Filter tasks" value={statusFilter} onChange={setStatusFilter} options={[{ value: 'ALL', label: 'All tasks' }, ...TASK_STATUS.map(([value, label]) => ({ value, label }))]} /></div>
           {!tasks ? <TableSkeleton headers={['Task', 'Status', 'Due', 'Owner', '']} rows={6} /> : filteredTasks.length === 0 ? (
             <EmptyState>{tasks.length === 0 ? 'No tasks yet. Start with the next decision or booking to keep the plan moving.' : 'No tasks in this stage.'}</EmptyState>
           ) : (
-            <div className="demo-table-shell"><table className="demo-table"><thead><tr><th>Task</th><th>Status</th><th>Due</th><th>Owner</th><th></th></tr></thead>
-              <tbody>{taskPagination.items.map((task) => (
-                <tr key={task._id}>
-                  <td><strong>{task.title}</strong><div className="text-sm text-[var(--sea-ink-soft)]">{task.details || [task.vendorName, task.eventMomentTitle].filter(Boolean).join(' · ') || 'No extra details'}</div><span className="demo-pill mt-1">{task.priority === 'HIGH' ? 'High priority' : task.priority === 'LOW' ? 'Low priority' : 'Normal priority'}</span></td>
-                  <td>{TASK_STATUS.find(([value]) => value === task.status)?.[1]}</td>
-                  <td className="whitespace-nowrap">{task.dueDate || '—'}</td>
-                  <td>{task.assigneeName || 'Unassigned'}</td>
-                  <td className="whitespace-nowrap"><button type="button" aria-label={`Edit ${task.title}`} title="Edit" className="icon-action" onClick={() => openTaskEdit(task._id)}><Edit size={20} /></button>{isAdmin ? <button type="button" aria-label={`Delete ${task.title}`} title="Delete" className="icon-action icon-action-danger" onClick={() => void onDeleteTask(task._id, task.title)}><Delete size={20} /></button> : null}</td>
+            <ResponsiveTable label="Planning tasks" headers={['Task', 'Status', 'Due', 'Owner', '']}>{taskPagination.items.map((task) => (
+                <tr role="row" key={task._id}>
+                  <TableCell><strong>{task.title}</strong><div className="text-sm text-[var(--sea-ink-soft)]">{task.details || [task.vendorName, task.eventMomentTitle].filter(Boolean).join(' · ') || 'No extra details'}</div><span className="demo-pill mt-1">{task.priority === 'HIGH' ? 'High priority' : task.priority === 'LOW' ? 'Low priority' : 'Normal priority'}</span></TableCell>
+                  <TableCell label="Status">{TASK_STATUS.find(([value]) => value === task.status)?.[1]}</TableCell>
+                  <TableCell label="Due" className="whitespace-nowrap">{task.dueDate || '—'}</TableCell>
+                  <TableCell label="Owner">{task.assigneeName || 'Unassigned'}</TableCell>
+                  <TableCell className="whitespace-nowrap"><button type="button" aria-label={`Edit ${task.title}`} title="Edit" className="icon-action" onClick={() => openTaskEdit(task._id)}><Edit size={20} /></button>{isAdmin ? <button type="button" aria-label={`Delete ${task.title}`} title="Delete" className="icon-action icon-action-danger" onClick={() => void onDeleteTask(task._id, task.title)}><Delete size={20} /></button> : null}</TableCell>
                 </tr>
-              ))}</tbody>
-            </table></div>
+              ))}</ResponsiveTable>
           )}
           {tasks && filteredTasks.length > 0 ? <Pagination page={taskPagination.page} pageCount={taskPagination.pageCount} total={taskPagination.total} pageSize={taskPagination.pageSize} onPageChange={taskPagination.setPage} /> : null}
         </section>
 
+      ) : !daySheetOpen ? (
         <section className="demo-panel min-w-0">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div><h2 className="demo-section-title m-0">Wedding-day run-of-show</h2><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">The running order of the day itself, in clock order. Open the day sheet to print it for the MC.</p></div>
+            <div><h2 className="demo-section-title m-0">Running order</h2><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">Times, locations, and who is responsible.</p></div>
             <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={() => setDaySheetOpen((open) => !open)} disabled={!moments || moments.length === 0}>{daySheetOpen ? 'Hide day sheet' : 'Day-of sheet'}</Button>
-              <Button type="button" onClick={openNewMoment}><Plus size={16} /> Add schedule item</Button>
+              <Button type="button" variant="outline" onClick={() => setDaySheetOpen((open) => !open)} disabled={!moments || moments.length === 0}>Open day sheet</Button>
             </div>
           </div>
           {!moments ? (
@@ -267,10 +271,10 @@ function PlanningPage() {
             <ol className="m-0 space-y-3 p-0">
               {momentPagination.items.map((moment) => (
                 <li key={moment._id} className="relative list-none rounded-xl border border-[var(--line)] bg-white/70 p-4">
-                  <div className="flex items-start gap-4">
+                  <div className="schedule-row">
                     <div className="min-w-14 pt-0.5 text-sm font-bold tabular-nums text-[#8a6a0f]">{moment.startTime}{moment.endTime ? <span className="block text-xs font-normal text-[var(--sea-ink-soft)]">to {moment.endTime}</span> : null}</div>
-                    <div className="min-w-0 flex-1"><h3 className="m-0 text-base font-bold">{moment.title}{momentBadge(moment._id) ? <span className="demo-pill ml-2 align-middle">{momentBadge(moment._id)}</span> : null}</h3><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">{[moment.location, moment.vendorName, moment.assigneeName].filter(Boolean).join(' · ') || 'No location or owner yet'}</p>{moment.details ? <p className="mt-2 text-sm">{moment.details}</p> : null}</div>
-                    <div className="flex shrink-0"><button type="button" aria-label={`Edit ${moment.title}`} title="Edit" className="icon-action" onClick={() => openMomentEdit(moment._id)}><Edit size={20} /></button>{isAdmin ? <button type="button" aria-label={`Delete ${moment.title}`} title="Delete" className="icon-action icon-action-danger" onClick={() => void onDeleteMoment(moment._id, moment.title)}><Delete size={20} /></button> : null}</div>
+                    <div className="min-w-0 flex-1"><h3 className="m-0 text-base font-bold">{moment.title}</h3><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">{[moment.location, moment.vendorName, moment.assigneeName].filter(Boolean).join(' · ') || 'No location or owner yet'}</p>{moment.details ? <p className="mt-2 text-sm">{moment.details}</p> : null}</div>
+                    <div className="schedule-actions"><button type="button" aria-label={`Edit ${moment.title}`} title="Edit" className="icon-action" onClick={() => openMomentEdit(moment._id)}><Edit size={20} /></button>{isAdmin ? <button type="button" aria-label={`Delete ${moment.title}`} title="Delete" className="icon-action icon-action-danger" onClick={() => void onDeleteMoment(moment._id, moment.title)}><Delete size={20} /></button> : null}</div>
                   </div>
                 </li>
               ))}
@@ -278,19 +282,19 @@ function PlanningPage() {
           )}
           {moments && moments.length > 0 ? <Pagination page={momentPagination.page} pageCount={momentPagination.pageCount} total={momentPagination.total} pageSize={momentPagination.pageSize} onPageChange={momentPagination.setPage} /> : null}
         </section>
-      </div>
+      ) : null}
 
       <Modal open={taskModalOpen} title={editingTaskId ? 'Edit planning task' : 'Add a planning task'} description="Keep the task connected to the vendor, owner, and schedule details that matter." onClose={() => setTaskModalOpen(false)}>
         <form onSubmit={(event) => void onSaveTask(event)} className="space-y-4">
           <label className="block"><span className="mb-1.5 block text-sm font-bold">Task *</span><Input required value={taskForm.title} onChange={(event) => taskField('title', event.target.value)} placeholder="e.g. Confirm final guest count with caterer" /></label>
           <label className="block"><span className="mb-1.5 block text-sm font-bold">Details</span><Textarea value={taskForm.details} onChange={(event) => taskField('details', event.target.value)} placeholder="Add the decision, checklist, or handoff details…" /></label>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">Status</span><Select value={taskForm.status} onChange={(value) => taskField('status', value as TaskStatus)} options={TASK_STATUS.map(([value, label]) => ({ value, label }))} /></label>
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">Priority</span><Select value={taskForm.priority} onChange={(value) => taskField('priority', value as TaskPriority)} options={TASK_PRIORITY.map(([value, label]) => ({ value, label }))} /></label>
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">Due date</span><Input type="date" value={taskForm.dueDate} onChange={(event) => taskField('dueDate', event.target.value)} /></label>
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">Owner</span><Select value={taskForm.assignedToUserId} onChange={(value) => taskField('assignedToUserId', value)} options={teamOptions} /></label>
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">Vendor</span><Select value={taskForm.vendorId} onChange={(value) => taskField('vendorId', value)} options={vendorOptions} /></label>
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">Run-of-show item</span><Select value={taskForm.eventMomentId} onChange={(value) => taskField('eventMomentId', value)} options={momentOptions} /></label>
+            <div className="block"><span className="mb-1.5 block text-sm font-bold">Status</span><Select label="Status" value={taskForm.status} onChange={(value) => taskField('status', value as TaskStatus)} options={TASK_STATUS.map(([value, label]) => ({ value, label }))} /></div>
+            <div className="block"><span className="mb-1.5 block text-sm font-bold">Priority</span><Select label="Priority" value={taskForm.priority} onChange={(value) => taskField('priority', value as TaskPriority)} options={TASK_PRIORITY.map(([value, label]) => ({ value, label }))} /></div>
+            <DateField label="Due date" value={taskForm.dueDate} onChange={(value) => taskField('dueDate', value)} />
+            <div className="block"><span className="mb-1.5 block text-sm font-bold">Owner</span><Select label="Owner" value={taskForm.assignedToUserId} onChange={(value) => taskField('assignedToUserId', value)} options={teamOptions} /></div>
+            <div className="block"><span className="mb-1.5 block text-sm font-bold">Vendor</span><Select label="Vendor" value={taskForm.vendorId} onChange={(value) => taskField('vendorId', value)} options={vendorOptions} /></div>
+            <div className="block"><span className="mb-1.5 block text-sm font-bold">Wedding-day schedule item</span><Select label="Wedding-day schedule item" value={taskForm.eventMomentId} onChange={(value) => taskField('eventMomentId', value)} options={momentOptions} /></div>
           </div>
           {taskError ? <div className="demo-alert demo-alert-danger">{taskError}</div> : null}
           <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => setTaskModalOpen(false)}>Cancel</Button><Button type="submit" disabled={busy}>{busy ? 'Saving…' : editingTaskId ? 'Save task' : 'Add task'}</Button></div>
@@ -301,17 +305,17 @@ function PlanningPage() {
         <form onSubmit={(event) => void onSaveMoment(event)} className="space-y-4">
           <label className="block"><span className="mb-1.5 block text-sm font-bold">Schedule item *</span><Input required value={momentForm.title} onChange={(event) => momentField('title', event.target.value)} placeholder="e.g. Ceremony begins" /></label>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">Start time *</span><Input required type="time" value={momentForm.startTime} onChange={(event) => momentField('startTime', event.target.value)} /></label>
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">End time</span><Input type="time" value={momentForm.endTime} onChange={(event) => momentField('endTime', event.target.value)} /></label>
+            <TimeField label="Start time" required value={momentForm.startTime} onChange={(value) => momentField('startTime', value)} />
+            <TimeField label="End time" value={momentForm.endTime} onChange={(value) => momentField('endTime', value)} />
             <label className="block sm:col-span-2"><span className="mb-1.5 block text-sm font-bold">Location</span><Input value={momentForm.location} onChange={(event) => momentField('location', event.target.value)} placeholder="Church, garden, reception hall…" /></label>
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">Vendor</span><Select value={momentForm.vendorId} onChange={(value) => momentField('vendorId', value)} options={vendorOptions} /></label>
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">On-site owner</span><Select value={momentForm.assignedToUserId} onChange={(value) => momentField('assignedToUserId', value)} options={teamOptions} /></label>
-            <label className="block sm:col-span-2"><span className="mb-1.5 block text-sm font-bold">Run notes</span><Textarea value={momentForm.details} onChange={(event) => momentField('details', event.target.value)} placeholder="Arrival, setup, cues, handoff…" /></label>
+            <div className="block"><span className="mb-1.5 block text-sm font-bold">Vendor</span><Select label="Vendor" value={momentForm.vendorId} onChange={(value) => momentField('vendorId', value)} options={vendorOptions} /></div>
+            <div className="block"><span className="mb-1.5 block text-sm font-bold">On-site owner</span><Select label="On-site owner" value={momentForm.assignedToUserId} onChange={(value) => momentField('assignedToUserId', value)} options={teamOptions} /></div>
+            <label className="block sm:col-span-2"><span className="mb-1.5 block text-sm font-bold">Setup or handoff notes</span><Textarea value={momentForm.details} onChange={(event) => momentField('details', event.target.value)} placeholder="Arrival, setup, cues, handoff…" /></label>
           </div>
           {momentError ? <div className="demo-alert demo-alert-danger">{momentError}</div> : null}
-          <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => setMomentModalOpen(false)}>Cancel</Button><Button type="submit" disabled={busy}>{busy ? 'Saving…' : editingMomentId ? 'Save moment' : 'Add moment'}</Button></div>
+          <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => setMomentModalOpen(false)}>Cancel</Button><Button type="submit" disabled={busy}>{busy ? 'Saving…' : editingMomentId ? 'Save schedule item' : 'Add schedule item'}</Button></div>
         </form>
       </Modal>
-    </main>
+    </section>
   )
 }

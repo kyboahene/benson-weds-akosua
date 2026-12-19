@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
-import { ChevronDown, Close } from './icons'
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react'
+import { Check, ChevronDown, Close } from './icons'
+import { FieldPopover } from './field-popover'
 
 export function Modal({
   open,
@@ -75,7 +76,7 @@ export function Button({
   className = '',
   children,
   ...props
-}: { variant?: ButtonVariant } & ButtonHTMLAttributes<HTMLButtonElement>) {
+}: { variant?: ButtonVariant } & ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement> }) {
   return (
     <button
       {...props}
@@ -88,9 +89,9 @@ export function Button({
 
 /* ---------- Inputs ---------- */
 const fieldClasses =
-  'h-11 w-full rounded-lg border border-[#C4CEDD] bg-white px-3 text-[15px] text-[#17263F] outline-none transition-colors placeholder:text-[#8494AC] focus:border-[#17263F] focus:ring-2 focus:ring-[#B08A1E]/30 disabled:opacity-50'
+  'h-11 w-full rounded-lg border border-[#C4CEDD] bg-white px-3 text-[15px] text-[#17263F] outline-none transition-colors placeholder:text-[#64748B] focus:border-[#17263F] focus:ring-2 focus:ring-[#B08A1E]/30 disabled:opacity-50'
 
-export function Input({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
   return <input {...props} className={`${fieldClasses} ${className}`} />
 }
 
@@ -106,27 +107,74 @@ export function FieldLabel({ children, htmlFor }: { children: ReactNode; htmlFor
   )
 }
 
-/* ---------- Select: styled native <select> (same API everywhere) ---------- */
 export type SelectOption = { value: string; label: string }
 
-export function Select({
-  value,
-  onChange,
-  options,
-  placeholder = 'Select…',
-  disabled,
-}: {
+type SelectProps = {
   value: string
   onChange: (value: string) => void
   options: SelectOption[]
   placeholder?: string
   disabled?: boolean
-}) {
+  label?: string
+}
+
+export function Select({ value, onChange, options, placeholder = 'Choose an option', disabled, label }: SelectProps) {
+  const selected = options.find((option) => option.value === value)
+  return (
+    <FieldPopover
+      label={label ? `${label}: ${selected?.label ?? placeholder}` : undefined}
+      disabled={disabled || options.length === 0}
+      triggerClass={`${fieldClasses} field-select`}
+      trigger={<><span>{selected?.label ?? placeholder}</span><ChevronDown size={16} aria-hidden="true" /></>}
+      onOpen={(panel) => (panel.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ?? panel.querySelector('button'))?.focus()}
+      onKeyDown={(event) => {
+        const buttons = Array.from(event.currentTarget.querySelectorAll('button'))
+        const index = buttons.indexOf(document.activeElement as HTMLButtonElement)
+        const byKey: Record<string, number> = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: buttons.length - 1 }
+        let next = byKey[event.key]
+        if (next === undefined && /^[a-z0-9]$/i.test(event.key)) {
+          const ordered = [...buttons.slice(index + 1), ...buttons.slice(0, index + 1)]
+          const match = ordered.find((button) => button.textContent?.trim().toLowerCase().startsWith(event.key.toLowerCase()))
+          if (match) next = buttons.indexOf(match)
+        }
+        if (next === undefined) return
+        event.preventDefault()
+        buttons[(next + buttons.length) % buttons.length]?.focus()
+      }}
+    >
+      {(close) => options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          className="field-option"
+          aria-pressed={option.value === value}
+          onClick={() => {
+            close()
+            if (option.value !== value) onChange(option.value)
+          }}
+        >
+          <span>{option.label}</span>
+          {option.value === value ? <Check size={17} aria-hidden="true" /> : null}
+        </button>
+      ))}
+    </FieldPopover>
+  )
+}
+
+export function NativeSelect({
+  value,
+  onChange,
+  options,
+  placeholder = 'Select…',
+  disabled,
+  label,
+}: SelectProps) {
   const hasValue = options.some((o) => o.value === value)
   return (
     <div className="relative">
       <select
         value={value}
+        aria-label={label}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
         className={`${fieldClasses} appearance-none pr-9`}
@@ -186,8 +234,9 @@ export function Checkbox({
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="h-5 w-5 shrink-0 cursor-pointer accent-[#17263F]"
+        className="sr-only peer"
       />
+      <span aria-hidden="true" className="field-checkbox"><Check size={15} /></span>
       <span>{label}</span>
     </label>
   )

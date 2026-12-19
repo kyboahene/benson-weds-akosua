@@ -1,232 +1,293 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery } from 'convex/react'
+import type { FunctionReturnType } from 'convex/server'
 import { api } from '../../../convex/_generated/api'
-import { EmptyState, Pagination, Skeleton, TableSkeleton, usePageSlice } from '../../components/dashboard-ui'
-import { Delete, Edit, Plus } from '../../components/icons'
+import { EmptyState, Pagination, Skeleton, usePageSlice } from '../../components/dashboard-ui'
+import { ChevronDown, Plus } from '../../components/icons'
 import { Button, Input, Modal, Select, Textarea } from '../../components/ui'
 import { errorMessage, useAuth } from '../../lib/app'
 
 export const Route = createFileRoute('/dashboard/guest-logistics')({ component: GuestLogisticsPage })
 
+type Plan = FunctionReturnType<typeof api.seating.listSeatingPlan>
+type Guest = Plan['unassignedGuests'][number]
+type SeatingTable = Plan['tables'][number]
 type TableForm = { name: string; capacity: string; location: string; notes: string }
 const EMPTY_TABLE: TableForm = { name: '', capacity: '10', location: '', notes: '' }
+const RSVP_OPTIONS = [
+  { value: 'PENDING', label: 'Awaiting RSVP' },
+  { value: 'CONFIRMED', label: 'Confirmed' },
+  { value: 'DECLINED', label: 'Declined' },
+] as const
+const FILTERS = [
+  { value: 'ALL', label: 'All guests' },
+  { value: 'UNSEATED', label: 'Needs a table' },
+  { value: 'SEATED', label: 'Seated' },
+  ...RSVP_OPTIONS.filter((option) => option.value !== 'CONFIRMED'),
+]
+const partyLabel = (count: number) => count === 1 ? '1 person' : `${count} people`
 
 function GuestLogisticsPage() {
   const { token, user } = useAuth()
-  const isAdmin = user?.role === 'ADMIN'
   const plan = useQuery(api.seating.listSeatingPlan, token ? { token } : 'skip')
   const createTable = useMutation(api.seating.createSeatingTable)
   const updateTable = useMutation(api.seating.updateSeatingTable)
   const deleteTable = useMutation(api.seating.deleteSeatingTable)
   const assignGuest = useMutation(api.seating.assignGuest)
   const updateLogistics = useMutation(api.guests.updateGuestLogistics)
-  const [editingNeedsId, setEditingNeedsId] = useState<string | null>(null)
-  const [needsDraft, setNeedsDraft] = useState({ mealPreference: '', dietaryNotes: '', accessibilityNeeds: '' })
-  const [savingNeeds, setSavingNeeds] = useState(false)
-  const [savingRsvpId, setSavingRsvpId] = useState<string | null>(null)
-  const [form, setForm] = useState<TableForm>(EMPTY_TABLE)
-  const [editingTableId, setEditingTableId] = useState<string | null>(null)
-  const [tableModalOpen, setTableModalOpen] = useState(false)
-  const [tableError, setTableError] = useState<string | null>(null)
+  const [view, setView] = useState<'guests' | 'tables'>('guests')
+  const [tableForm, setTableForm] = useState<TableForm | null>(null)
+  const [editingTable, setEditingTable] = useState<SeatingTable | null>(null)
+  const [editingGuest, setEditingGuest] = useState<Guest | null>(null)
+  const [deletingTable, setDeletingTable] = useState<SeatingTable | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [dialogError, setDialogError] = useState<string | null>(null)
   const [pageError, setPageError] = useState<string | null>(null)
+  const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
-  const [rsvpFilter, setRsvpFilter] = useState('ALL')
-  const [savingGuestId, setSavingGuestId] = useState<string | null>(null)
+  const [filter, setFilter] = useState('ALL')
+  const [savingGuest, setSavingGuest] = useState<Guest['_id'] | null>(null)
 
-  const assignments = useMemo(() => {
-    const lookup = new Map<string, string>()
-    for (const table of plan?.tables ?? []) for (const guest of table.guests) lookup.set(guest._id, table._id)
-    return lookup
-  }, [plan])
-  const guestRows = useMemo(() => {
-    if (!plan) return []
-    const allGuests = [...plan.unassignedGuests, ...plan.tables.flatMap((table) => table.guests)]
-    const query = search.trim().toLowerCase()
-    return allGuests.filter((guest) => {
-      const matchesQuery = !query || guest.fullName.toLowerCase().includes(query) || guest.phone.toLowerCase().includes(query)
-      const rsvp = guest.rsvpStatus ?? 'PENDING'
-      return matchesQuery && (rsvpFilter === 'ALL' || rsvp === rsvpFilter)
-    }).sort((a, b) => a.fullName.localeCompare(b.fullName))
-  }, [plan, search, rsvpFilter])
-  const guestPagination = usePageSlice(guestRows, 10, `${search}|${rsvpFilter}`)
-  const tablePagination = usePageSlice(plan?.tables ?? [])
+  const tables = plan?.tables ?? []
+  const waiting = (plan?.unassignedGuests ?? []).filter((guest) => guest.rsvpStatus === 'CONFIRMED')
+  const remaining = waiting.reduce((sum, guest) => sum + guest.partySize, 0)
+  const openSeats = tables.reduce((sum, table) => sum + table.capacity - table.seatsUsed, 0)
+  const seated = tables.reduce((sum, table) => sum + table.seatsUsed, 0)
+  const query = search.trim().toLowerCase()
+  const guestRows = [
+    ...(plan?.unassignedGuests ?? []).map((guest) => ({ guest, table: null })),
+    ...tables.flatMap((table) => table.guests.map((guest) => ({ guest, table }))),
+  ].filter(({ guest, table }) => {
+    const status = guest.rsvpStatus ?? 'PENDING'
+    const matchesFilter = filter === 'ALL' || (filter === 'UNSEATED' && status === 'CONFIRMED' && !table) ||
+      (filter === 'SEATED' && !!table) || filter === status
+    return matchesFilter && (!query || guest.fullName.toLowerCase().includes(query) || guest.phone.includes(query))
+  }).sort((a, b) => {
+    const needsTable = ({ guest, table }: typeof a) => Number(guest.rsvpStatus === 'CONFIRMED' && !table)
+    return needsTable(b) - needsTable(a) || a.guest.fullName.localeCompare(b.guest.fullName)
+  })
+  const guestPage = usePageSlice(guestRows, 10, `${search}|${filter}`)
+  const tablePage = usePageSlice(tables)
+  const currentTable = tables.find((table) => table.guests.some((guest) => guest._id === editingGuest?._id))
 
-  function startCreateTable() {
-    setEditingTableId(null)
-    setForm(EMPTY_TABLE)
-    setTableError(null)
-    setTableModalOpen(true)
+  function openTable(table?: SeatingTable) {
+    setDialogError(null)
+    setEditingTable(table ?? null)
+    setTableForm(table ? { name: table.name, capacity: String(table.capacity), location: table.location ?? '', notes: table.notes ?? '' } : EMPTY_TABLE)
   }
 
-  function startEditTable(id: string) {
-    const table = plan?.tables.find((item) => item._id === id)
-    if (!table) return
-    setEditingTableId(id)
-    setForm({ name: table.name, capacity: String(table.capacity), location: table.location ?? '', notes: table.notes ?? '' })
-    setTableError(null)
-    setTableModalOpen(true)
+  function editGuest(guest: Guest) {
+    setDialogError(null)
+    setEditingGuest({ ...guest, rsvpStatus: guest.rsvpStatus ?? 'PENDING' })
   }
 
-  async function onSaveTable(event: FormEvent) {
+  async function saveTable(event: FormEvent) {
     event.preventDefault()
-    if (!token) return
-    const capacity = Number(form.capacity)
-    if (!Number.isInteger(capacity) || capacity < 1) { setTableError('Enter a whole number greater than zero.'); return }
-    setTableError(null)
+    if (!token || !tableForm || busy) return
+    const name = tableForm.name.trim()
+    const capacity = Number(tableForm.capacity)
+    if (!name || !Number.isInteger(capacity) || capacity < 1) {
+      setDialogError('Enter a table name and a whole number of seats.')
+      return
+    }
+    setDialogError(null)
+    setBusy(true)
     try {
-      const payload = { token, name: form.name, capacity, location: form.location || undefined, notes: form.notes || undefined }
-      if (editingTableId) await updateTable({ ...payload, tableId: editingTableId as never })
-      else await createTable(payload)
-      setTableModalOpen(false)
-    } catch (cause) { setTableError(errorMessage(cause)) }
+      const data = { token, name, capacity, location: tableForm.location, notes: tableForm.notes }
+      if (editingTable) await updateTable({ ...data, tableId: editingTable._id })
+      else await createTable(data)
+      setTableForm(null)
+      setNotice(`${name} ${editingTable ? 'updated' : 'added'}.`)
+    } catch (cause) {
+      setDialogError(errorMessage(cause))
+    } finally {
+      setBusy(false)
+    }
   }
 
-  async function onAssign(guestId: string, tableId: string) {
-    if (!token) return
-    setPageError(null)
-    setSavingGuestId(guestId)
+  async function saveGuest(event: FormEvent) {
+    event.preventDefault()
+    if (!token || !editingGuest || busy) return
+    const { _id, rsvpStatus, mealPreference, dietaryNotes, accessibilityNeeds, fullName } = editingGuest
+    setDialogError(null)
+    setBusy(true)
     try {
-      await assignGuest({ token, guestId: guestId as never, tableId: tableId ? tableId as never : undefined })
-    } catch (cause) { setPageError(errorMessage(cause)) }
-    finally { setSavingGuestId(null) }
+      await updateLogistics({ token, guestId: _id, rsvpStatus: rsvpStatus ?? 'PENDING', mealPreference, dietaryNotes, accessibilityNeeds })
+      setNotice(`Guest details saved for ${fullName}.`)
+      setEditingGuest(null)
+    } catch (cause) {
+      setDialogError(errorMessage(cause))
+    } finally {
+      setBusy(false)
+    }
   }
 
-  async function onRsvpChange(guest: { _id: string; rsvpStatus?: string; mealPreference?: string; dietaryNotes?: string; accessibilityNeeds?: string }, value: string) {
-    if (!token) return
+  async function assign(guest: Guest, tableId: string) {
+    if (!token || savingGuest) return
+    const table = tables.find((candidate) => candidate._id === tableId)
     setPageError(null)
-    setSavingRsvpId(guest._id)
+    setNotice('')
+    setSavingGuest(guest._id)
     try {
-      // Pass the current meal/needs back unchanged: the mutation patches all
-      // logistics fields, so omitting them would clear saved values.
-      await updateLogistics({
-        token,
-        guestId: guest._id as never,
-        rsvpStatus: value as 'PENDING' | 'CONFIRMED' | 'DECLINED',
-        mealPreference: guest.mealPreference,
-        dietaryNotes: guest.dietaryNotes,
-        accessibilityNeeds: guest.accessibilityNeeds,
-      })
-    } catch (cause) { setPageError(errorMessage(cause)) }
-    finally { setSavingRsvpId(null) }
+      await assignGuest({ token, guestId: guest._id, tableId: table?._id })
+      setNotice(table ? `${guest.fullName} seated at ${table.name}.` : `${guest.fullName} removed from the table.`)
+    } catch (cause) {
+      setPageError(errorMessage(cause))
+    } finally {
+      setSavingGuest(null)
+    }
   }
 
-  function startEditNeeds(guest: { _id: string; mealPreference?: string; dietaryNotes?: string; accessibilityNeeds?: string }) {
-    setEditingNeedsId(guest._id)
-    setNeedsDraft({
-      mealPreference: guest.mealPreference ?? '',
-      dietaryNotes: guest.dietaryNotes ?? '',
-      accessibilityNeeds: guest.accessibilityNeeds ?? '',
-    })
-  }
-
-  async function saveNeeds(guest: { _id: string; rsvpStatus?: string }) {
-    if (!token) return
-    setPageError(null)
-    setSavingNeeds(true)
+  async function removeTable() {
+    if (!token || !deletingTable || busy) return
+    setDialogError(null)
+    setBusy(true)
     try {
-      await updateLogistics({
-        token,
-        guestId: guest._id as never,
-        rsvpStatus: (guest.rsvpStatus ?? 'PENDING') as 'PENDING' | 'CONFIRMED' | 'DECLINED',
-        mealPreference: needsDraft.mealPreference || undefined,
-        dietaryNotes: needsDraft.dietaryNotes || undefined,
-        accessibilityNeeds: needsDraft.accessibilityNeeds || undefined,
-      })
-      setEditingNeedsId(null)
-    } catch (cause) { setPageError(errorMessage(cause)) }
-    finally { setSavingNeeds(false) }
+      await deleteTable({ token, tableId: deletingTable._id })
+      setNotice(`${deletingTable.name} deleted.`)
+      setDeletingTable(null)
+    } catch (cause) {
+      setDialogError(errorMessage(cause))
+    } finally {
+      setBusy(false)
+    }
   }
-
-  async function onDeleteTable(id: string, name: string) {
-    if (!token || !window.confirm(`Delete ${name}? Guests will be left unassigned, not removed.`)) return
-    setPageError(null)
-    try { await deleteTable({ token, tableId: id as never }) }
-    catch (cause) { setPageError(errorMessage(cause)) }
-  }
-
-  const assignedCount = plan ? plan.tables.reduce((sum, table) => sum + table.guests.length, 0) : 0
-  const totalGuestCount = plan ? plan.unassignedGuests.length + assignedCount : 0
-  const assignedSeatCount = plan ? plan.tables.reduce((sum, table) => sum + table.seatsUsed, 0) : 0
-  const totalPartySize = plan ? assignedSeatCount + plan.unassignedGuests.reduce((sum, guest) => sum + guest.partySize, 0) : 0
-  const totalSeats = plan ? plan.tables.reduce((sum, table) => sum + table.capacity, 0) : 0
-  const setField = <K extends keyof TableForm>(key: K, value: TableForm[K]) => setForm((current) => ({ ...current, [key]: value }))
 
   return (
-    <main>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div><h1 className="m-0 mb-1 text-2xl font-bold text-[#17263F]">Guest logistics</h1><p className="m-0 max-w-2xl text-sm text-[var(--sea-ink-soft)]">Build the seating plan in order. A guest’s party size counts toward a table’s capacity, so a party of 4 needs 4 seats.</p></div>
-        <Button type="button" onClick={startCreateTable}><Plus size={17} /> Add seating table</Button>
+    <section aria-labelledby="seating-title">
+      <header className="workspace-heading">
+        <div>
+          <h1 id="seating-title">Guest seating</h1>
+          <p>Assign tables and keep track of RSVPs, meals, and accessibility needs.</p>
+        </div>
+        <Button type="button" onClick={() => openTable()}><Plus size={18} /> Add table</Button>
+      </header>
+
+      <div className="workspace-summary" aria-label="Seating summary">
+        <span><strong>{plan ? remaining : '—'}</strong> confirmed without a seat</span>
+        <span><strong>{plan ? seated : '—'}</strong> seated</span>
+        <span><strong>{plan ? openSeats : '—'}</strong> seats available</span>
       </div>
 
-      <ol className="mb-5 flex flex-wrap gap-2 p-0" aria-label="How seating works">
-        {['1. Add your tables with capacities', '2. Confirm each guest here and record their meal and needs', '3. Assign confirmed guests to a table'].map((step) => (
-          <li key={step} className="demo-pill m-0 list-none">{step}</li>
-        ))}
-      </ol>
+      <div className="workspace-switch" role="group" aria-label="Seating view">
+        <button type="button" aria-pressed={view === 'guests'} onClick={() => setView('guests')}>Guest list</button>
+        <button type="button" aria-pressed={view === 'tables'} onClick={() => setView('tables')}>Tables{plan ? ` (${tables.length})` : ''}</button>
+      </div>
+      {notice ? <p className="workspace-feedback" role="status">{notice}</p> : null}
+      {pageError ? <div className="demo-alert demo-alert-danger mb-4" role="alert">{pageError}</div> : null}
 
-            <p className="mb-5 text-sm text-[var(--sea-ink-soft)]">{plan ? `${totalGuestCount} guest records · ${totalPartySize} people · ${assignedCount} seated · ${Math.max(0, totalSeats - assignedSeatCount)} open seats` : 'Loading guest counts…'}</p>
-
-      <Modal open={tableModalOpen} title={editingTableId ? 'Edit seating table' : 'Add a seating table'} description="Set a guest capacity and location. The planner prevents assigning more people than the table can seat." onClose={() => setTableModalOpen(false)}>
-        <form onSubmit={(event) => void onSaveTable(event)} className="space-y-4">
-          <label className="block"><span className="mb-1.5 block text-sm font-bold">Table name *</span><Input required value={form.name} onChange={(event) => setField('name', event.target.value)} placeholder="e.g. Family table 1" /></label>
-          <div className="grid gap-4 sm:grid-cols-2"><label className="block"><span className="mb-1.5 block text-sm font-bold">Capacity *</span><Input required type="number" min="1" step="1" value={form.capacity} onChange={(event) => setField('capacity', event.target.value)} /></label><label className="block"><span className="mb-1.5 block text-sm font-bold">Location</span><Input value={form.location} onChange={(event) => setField('location', event.target.value)} placeholder="Reception hall, section A" /></label></div>
-          <label className="block"><span className="mb-1.5 block text-sm font-bold">Notes</span><Textarea value={form.notes} onChange={(event) => setField('notes', event.target.value)} placeholder="Near the stage, step-free access…" /></label>
-          {tableError ? <div className="demo-alert demo-alert-danger">{tableError}</div> : null}
-          <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setTableModalOpen(false)}>Cancel</Button><Button type="submit">{editingTableId ? 'Save table' : 'Add table'}</Button></div>
-        </form>
-      </Modal>
-
-      <section className="demo-panel mb-5">
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="demo-section-title m-0">Step 1 · Seating tables</h2><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">Create the tables first. Capacity and assignments update together below.</p></div></div>
-        {!plan ? <div className="flex flex-col gap-2" aria-busy="true">{Array.from({ length: 6 }, (_, i) => <div key={i} className="demo-card"><Skeleton className="h-5 w-1/2" /><Skeleton className="mt-3 h-4 w-1/3" /><Skeleton className="mt-4 h-3 w-full" /></div>)}</div> : plan.tables.length === 0 ? <EmptyState>Create seating tables, then assign confirmed guests to their seats.</EmptyState> : (
-          <div className="flex flex-col gap-2">{tablePagination.items.map((table) => <article key={table._id} className="demo-card">
-            <div className="flex items-start justify-between gap-2"><div><h3 className="m-0 text-base font-bold">{table.name}</h3><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">{table.location || 'Location not set'}</p></div><div className="flex"><button type="button" aria-label={`Edit ${table.name}`} title="Edit" className="icon-action" onClick={() => startEditTable(table._id)}><Edit size={19} /></button>{isAdmin ? <button type="button" aria-label={`Delete ${table.name}`} title="Delete" className="icon-action icon-action-danger" onClick={() => void onDeleteTable(table._id, table.name)}><Delete size={19} /></button> : null}</div></div>
-            <p className="mt-3"><span className="demo-pill">{table.guestCount} guest records · {table.seatsUsed} / {table.capacity} seats</span></p>
-            {table.guests.length > 0 ? <p className="m-0 text-xs text-[var(--sea-ink-soft)]">{table.guests.slice(0, 3).map((guest) => guest.fullName).join(' · ')}{table.guests.length > 3 ? ` · +${table.guests.length - 3} more` : ''}</p> : <p className="m-0 text-xs text-[var(--sea-ink-soft)]">No guests assigned yet</p>}
-            {table.notes ? <p className="mt-2 text-xs text-[var(--sea-ink-soft)]">{table.notes}</p> : null}
-          </article>)}</div>
-        )}
-        {plan && plan.tables.length > 0 ? <Pagination page={tablePagination.page} pageCount={tablePagination.pageCount} total={tablePagination.total} pageSize={tablePagination.pageSize} onPageChange={tablePagination.setPage} /> : null}
-      </section>
-
-      <section className="demo-panel">
-        <div className="mb-4"><h2 className="demo-section-title m-0">Steps 2–3 · Confirm guests, then assign tables</h2><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">Set RSVP and meal needs right in the row. Only confirmed guests can be assigned a table; changing RSVP away from Confirmed removes their seat.</p></div>
-        {pageError ? <div className="demo-alert demo-alert-danger mb-4">{pageError}</div> : null}
-        <div className="mb-4 grid gap-3 sm:grid-cols-2"><Input placeholder="Search guests by name or phone…" value={search} onChange={(event) => setSearch(event.target.value)} /><Select value={rsvpFilter} onChange={setRsvpFilter} options={[{ value: 'ALL', label: 'All RSVP states' }, { value: 'PENDING', label: 'Awaiting RSVP' }, { value: 'CONFIRMED', label: 'Confirmed' }, { value: 'DECLINED', label: 'Declined' }]} /></div>
-        {!plan ? <TableSkeleton headers={['Guest', 'RSVP', 'Meal & needs', 'Seating table']} rows={8} /> : guestRows.length === 0 ? <EmptyState>No guests match these filters.</EmptyState> : (
-          <div className="demo-table-shell"><table className="demo-table"><thead><tr><th>Guest</th><th>RSVP</th><th>Meal &amp; needs</th><th>Seating table</th></tr></thead><tbody>
-            {guestPagination.items.map((guest) => {
-              const currentTableId = assignments.get(guest._id) ?? ''
-              const choices = (plan.tables ?? []).filter((table) => table._id === currentTableId || table.seatsUsed + guest.partySize <= table.capacity)
-              return <tr key={guest._id}>
-                <td><strong>{guest.fullName}</strong><div className="text-sm text-[var(--sea-ink-soft)]">{guest.phone}{guest.partySize > 1 ? ` · party of ${guest.partySize}` : ''}</div></td>
-                <td className="min-w-40">{savingRsvpId === guest._id ? <Skeleton className="h-11 w-full rounded-xl" /> : <Select value={guest.rsvpStatus ?? 'PENDING'} onChange={(value) => void onRsvpChange(guest, value)} options={[{ value: 'PENDING', label: 'Awaiting RSVP' }, { value: 'CONFIRMED', label: 'Confirmed' }, { value: 'DECLINED', label: 'Declined' }]} />}</td>
-                <td className="min-w-52 text-sm">
-                  {editingNeedsId === guest._id ? (
-                    <div className="space-y-2">
-                      <Input value={needsDraft.mealPreference} onChange={(event) => setNeedsDraft((d) => ({ ...d, mealPreference: event.target.value }))} placeholder="Meal preference (e.g. Jollof)" aria-label={`Meal preference for ${guest.fullName}`} />
-                      <Input value={needsDraft.dietaryNotes} onChange={(event) => setNeedsDraft((d) => ({ ...d, dietaryNotes: event.target.value }))} placeholder="Dietary / allergies (e.g. nut-free)" aria-label={`Dietary notes for ${guest.fullName}`} />
-                      <Input value={needsDraft.accessibilityNeeds} onChange={(event) => setNeedsDraft((d) => ({ ...d, accessibilityNeeds: event.target.value }))} placeholder="Accessibility (e.g. step-free seat)" aria-label={`Accessibility needs for ${guest.fullName}`} />
-                      <div className="flex gap-2">
-                        <Button type="button" onClick={() => void saveNeeds(guest)} disabled={savingNeeds}>{savingNeeds ? 'Saving…' : 'Save needs'}</Button>
-                        <Button type="button" variant="outline" onClick={() => setEditingNeedsId(null)} disabled={savingNeeds}>Cancel</Button>
+      {view === 'guests' ? (
+        <div className="workspace-surface">
+          <div className="workspace-toolbar">
+            <Input type="search" aria-label="Search guests" placeholder="Search by name or phone" value={search} onChange={(event) => setSearch(event.target.value)} />
+            <Select label="Filter guests" value={filter} onChange={setFilter} options={FILTERS} />
+          </div>
+          {!plan ? <div className="space-y-4 p-5" aria-busy="true">{[0, 1, 2].map((index) => <Skeleton className="h-12 w-full" key={index} />)}</div> : guestRows.length === 0 ? (
+            <EmptyState>{search || filter !== 'ALL' ? 'No guests match this view.' : 'Guests you add to the wedding will appear here.'}</EmptyState>
+          ) : (
+            <ul className="seating-list">
+              {guestPage.items.map(({ guest, table }) => {
+                const status = guest.rsvpStatus ?? 'PENDING'
+                const choices = tables.filter((candidate) => candidate._id !== table?._id && candidate.capacity - candidate.seatsUsed >= guest.partySize)
+                const options = [
+                  { value: '', label: table ? 'Remove from table' : 'Assign table' },
+                  ...(table ? [{ value: table._id, label: table.name }] : []),
+                  ...choices.map((choice) => ({ value: choice._id, label: `${choice.name} · ${choice.capacity - choice.seatsUsed} open` })),
+                ]
+                return (
+                  <li className="seating-guest" key={guest._id}>
+                    <div className="min-w-0">
+                      <strong className="block wrap-break-word">{guest.fullName}</strong>
+                      <div className="seating-meta">
+                        <span>{partyLabel(guest.partySize)}</span>
+                        <span className="seating-status" data-status={status}>{RSVP_OPTIONS.find((option) => option.value === status)?.label}</span>
+                        {guest.mealPreference || guest.dietaryNotes || guest.accessibilityNeeds ? <span>Meal or access notes</span> : null}
                       </div>
                     </div>
-                  ) : (
-                    <>
-                      <div>{[guest.mealPreference, guest.dietaryNotes, guest.accessibilityNeeds].filter(Boolean).join(' · ') || 'No special requests'}</div>
-                      <Button type="button" variant="outline" className="mt-2 !h-8 !px-2.5 !py-1 text-xs" onClick={() => startEditNeeds(guest)}>Edit meal &amp; needs</Button>
-                    </>
-                  )}
-                </td>
-                <td className="min-w-48">{savingGuestId === guest._id ? <Skeleton className="h-11 w-full rounded-xl" /> : guest.rsvpStatus !== 'CONFIRMED' ? <span className="text-xs text-[var(--sea-ink-soft)]">Confirm this guest in the RSVP column to assign a table</span> : <Select value={currentTableId} onChange={(tableId) => void onAssign(guest._id, tableId)} options={[{ value: '', label: 'Unassigned' }, ...choices.map((table) => ({ value: table._id, label: `${table.name} · ${table.seatsUsed}/${table.capacity}` }))]} />}</td>
-              </tr>
-            })}
-          </tbody></table></div>
-        )}
-        {plan && guestRows.length > 0 ? <Pagination page={guestPagination.page} pageCount={guestPagination.pageCount} total={guestPagination.total} pageSize={guestPagination.pageSize} onPageChange={guestPagination.setPage} /> : null}
-      </section>
-    </main>
+                    <div className="seating-guest-action">
+                      {status === 'CONFIRMED' ? (
+                        choices.length || table ? <Select label={`Table for ${guest.fullName}`} disabled={savingGuest !== null} value={table?._id ?? ''} onChange={(value) => void assign(guest, value)} options={options} /> :
+                          <span className="workspace-muted">{tables.length ? `No table with ${guest.partySize} open seats` : 'Add a table to seat this party'}</span>
+                      ) : null}
+                      <Button type="button" variant="outline" aria-label={`Edit details for ${guest.fullName}`} onClick={() => editGuest(guest)}>Edit details</Button>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          {guestPage.pageCount > 1 ? <div className="workspace-pagination"><Pagination page={guestPage.page} pageCount={guestPage.pageCount} total={guestPage.total} pageSize={guestPage.pageSize} onPageChange={guestPage.setPage} /></div> : null}
+        </div>
+      ) : (
+        <div className="workspace-surface">
+          {!plan ? <div className="p-5" aria-busy="true"><Skeleton className="h-14 w-full" /></div> : tables.length === 0 ? (
+            <EmptyState>Add your first table and give it a seat limit.</EmptyState>
+          ) : (
+            <ul className="seating-list">
+              {tablePage.items.map((table) => (
+                <li className="seating-table" key={table._id}>
+                  <details className="seating-roster">
+                    <summary>
+                      <ChevronDown size={16} aria-hidden="true" />
+                      <span><strong>{table.name}</strong><small>{table.location || `${table.guests.length} guest parties`}</small></span>
+                      <span className="seating-capacity">{table.seatsUsed} / {table.capacity} seats</span>
+                    </summary>
+                    <div className="seating-roster-details">
+                      {table.notes ? <p>{table.notes}</p> : null}
+                      {table.guests.length ? <ul>{table.guests.map((guest) => <li key={guest._id}>{guest.fullName} <span className="workspace-muted">· {partyLabel(guest.partySize)}</span></li>)}</ul> : <p>No guests seated here yet.</p>}
+                    </div>
+                  </details>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" variant="outline" aria-label={`Edit ${table.name}`} onClick={() => openTable(table)}>Edit</Button>
+                    {user?.role === 'ADMIN' ? <Button type="button" variant="ghost" aria-label={`Delete ${table.name}`} onClick={() => { setDialogError(null); setDeletingTable(table) }}>Delete</Button> : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {tablePage.pageCount > 1 ? <div className="workspace-pagination"><Pagination page={tablePage.page} pageCount={tablePage.pageCount} total={tablePage.total} pageSize={tablePage.pageSize} onPageChange={tablePage.setPage} /></div> : null}
+        </div>
+      )}
+
+      <Modal open={!!tableForm} title={editingTable ? 'Edit table' : 'Add a table'} onClose={() => !busy && setTableForm(null)}>
+        {tableForm ? <form className="space-y-4" onSubmit={(event) => void saveTable(event)}>
+          <label className="block"><span className="mb-1.5 block text-sm font-bold">Table name</span><Input required value={tableForm.name} onChange={(event) => setTableForm({ ...tableForm, name: event.target.value })} placeholder="Family table" /></label>
+          <label className="block"><span className="mb-1.5 block text-sm font-bold">Number of seats</span><Input required type="number" min="1" value={tableForm.capacity} onChange={(event) => setTableForm({ ...tableForm, capacity: event.target.value })} /></label>
+          <label className="block"><span className="mb-1.5 block text-sm font-bold">Location</span><Input value={tableForm.location} onChange={(event) => setTableForm({ ...tableForm, location: event.target.value })} placeholder="Reception hall, near the entrance" /></label>
+          <label className="block"><span className="mb-1.5 block text-sm font-bold">Notes</span><Textarea value={tableForm.notes} onChange={(event) => setTableForm({ ...tableForm, notes: event.target.value })} /></label>
+          {dialogError ? <p className="demo-alert demo-alert-danger" role="alert">{dialogError}</p> : null}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setTableForm(null)} disabled={busy}>Cancel</Button>
+            <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save table'}</Button>
+          </div>
+        </form> : null}
+      </Modal>
+
+      <Modal open={!!editingGuest} title={editingGuest?.fullName ?? 'Guest details'} description={editingGuest ? partyLabel(editingGuest.partySize) : undefined} onClose={() => !busy && setEditingGuest(null)}>
+        {editingGuest ? <form className="space-y-4" onSubmit={(event) => void saveGuest(event)}>
+          <div><span className="mb-1.5 block text-sm font-bold">RSVP</span>
+            <Select label="RSVP" value={editingGuest.rsvpStatus ?? 'PENDING'} onChange={(value) => setEditingGuest({ ...editingGuest, rsvpStatus: value as Guest['rsvpStatus'] })} options={[...RSVP_OPTIONS]} />
+          </div>
+          {currentTable && editingGuest.rsvpStatus !== 'CONFIRMED' ? <p className="demo-alert">Saving this RSVP will remove the party from {currentTable.name}.</p> : null}
+          <label className="block"><span className="mb-1.5 block text-sm font-bold">Meal preference</span><Input value={editingGuest.mealPreference ?? ''} onChange={(event) => setEditingGuest({ ...editingGuest, mealPreference: event.target.value })} /></label>
+          <label className="block"><span className="mb-1.5 block text-sm font-bold">Dietary needs or allergies</span><Input value={editingGuest.dietaryNotes ?? ''} onChange={(event) => setEditingGuest({ ...editingGuest, dietaryNotes: event.target.value })} /></label>
+          <label className="block"><span className="mb-1.5 block text-sm font-bold">Accessibility needs</span><Textarea value={editingGuest.accessibilityNeeds ?? ''} onChange={(event) => setEditingGuest({ ...editingGuest, accessibilityNeeds: event.target.value })} /></label>
+          {dialogError ? <p className="demo-alert demo-alert-danger" role="alert">{dialogError}</p> : null}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setEditingGuest(null)} disabled={busy}>Cancel</Button>
+            <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save guest details'}</Button>
+          </div>
+        </form> : null}
+      </Modal>
+
+      <Modal open={!!deletingTable} title={`Delete ${deletingTable?.name ?? 'table'}?`} description="Guests at this table will need a new table." onClose={() => !busy && setDeletingTable(null)}>
+        {dialogError && deletingTable ? <p className="demo-alert demo-alert-danger mb-4" role="alert">{dialogError}</p> : null}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" disabled={busy} onClick={() => setDeletingTable(null)}>Cancel</Button>
+          <Button type="button" variant="danger" disabled={busy} onClick={() => void removeTable()}>{busy ? 'Deleting…' : 'Delete table'}</Button>
+        </div>
+      </Modal>
+    </section>
   )
 }
