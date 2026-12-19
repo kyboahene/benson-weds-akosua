@@ -44,7 +44,7 @@ function DashboardLayout() {
         key={item.to}
         to={item.to}
         className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-white/85 no-underline"
-        activeProps={{ className: 'inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#c9a227] bg-[#c9a227] px-3 py-1.5 text-xs font-bold text-[#16294d] no-underline', style: { color: '#16294d' } }}
+        activeProps={{ className: 'inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-xs font-bold text-white no-underline', style: { color: '#ffffff' } }}
         activeOptions={{ exact: 'exact' in item ? item.exact : false }}
       >
         <item.icon size={14} /> {item.label}
@@ -54,7 +54,7 @@ function DashboardLayout() {
         key={item.to}
         to={item.to}
         className="group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white/70 no-underline transition hover:bg-white/10 hover:text-white"
-        activeProps={{ className: 'group flex items-center gap-3 rounded-xl bg-[#f3ead0] px-3.5 py-2.5 text-sm font-bold text-[#16294d] no-underline', style: { color: '#16294d' } }}
+        activeProps={{ className: 'group flex items-center gap-3 rounded-xl bg-white/10 px-3.5 py-2.5 text-sm font-bold text-white no-underline', style: { color: '#ffffff' } }}
         activeOptions={{ exact: 'exact' in item ? item.exact : false }}
       >
         <item.icon size={17} className="shrink-0" /> {item.label}
