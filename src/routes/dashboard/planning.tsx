@@ -187,9 +187,8 @@ function PlanningPage() {
     <main>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="island-kicker mb-1">Wedding planning</p>
-          <h1 className="display-title mb-1 text-4xl font-semibold">Tasks &amp; schedule</h1>
-          <p className="m-0 max-w-2xl text-sm text-[var(--sea-ink-soft)]">Left: jobs to finish before the wedding. Right: the running order of the wedding day itself, in clock order — what happens, when, where, and who is responsible.</p>
+          <h1 className="m-0 mb-1 text-2xl font-bold text-[#17263F]">Tasks &amp; schedule</h1>
+          <p className="m-0 max-w-2xl text-sm text-[var(--sea-ink-soft)]">First, the jobs to finish before the wedding. Then, the running order of the wedding day itself, in clock order — what happens, when, where, and who is responsible.</p>
         </div>
       </div>
 
@@ -228,7 +227,7 @@ function PlanningPage() {
         </section>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="flex flex-col gap-6">
         <section className="demo-panel min-w-0">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div><h2 className="demo-section-title m-0">Planning tasks</h2><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">Assign an owner, due date, vendor, or wedding-day moment.</p></div>
@@ -259,7 +258,7 @@ function PlanningPage() {
             <div><h2 className="demo-section-title m-0">Wedding-day run-of-show</h2><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">The running order of the day itself, in clock order. Open the day sheet to print it for the MC.</p></div>
             <div className="flex gap-2">
               <Button type="button" variant="outline" onClick={() => setDaySheetOpen((open) => !open)} disabled={!moments || moments.length === 0}>{daySheetOpen ? 'Hide day sheet' : 'Day-of sheet'}</Button>
-              <Button type="button" onClick={openNewMoment}><Plus size={16} /> Add moment</Button>
+              <Button type="button" onClick={openNewMoment}><Plus size={16} /> Add schedule item</Button>
             </div>
           </div>
           {!moments ? (
@@ -286,19 +285,19 @@ function PlanningPage() {
           <label className="block"><span className="mb-1.5 block text-sm font-bold">Task *</span><Input required value={taskForm.title} onChange={(event) => taskField('title', event.target.value)} placeholder="e.g. Confirm final guest count with caterer" /></label>
           <label className="block"><span className="mb-1.5 block text-sm font-bold">Details</span><Textarea value={taskForm.details} onChange={(event) => taskField('details', event.target.value)} placeholder="Add the decision, checklist, or handoff details…" /></label>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">Stage</span><Select value={taskForm.status} onChange={(value) => taskField('status', value as TaskStatus)} options={TASK_STATUS.map(([value, label]) => ({ value, label }))} /></label>
+            <label className="block"><span className="mb-1.5 block text-sm font-bold">Status</span><Select value={taskForm.status} onChange={(value) => taskField('status', value as TaskStatus)} options={TASK_STATUS.map(([value, label]) => ({ value, label }))} /></label>
             <label className="block"><span className="mb-1.5 block text-sm font-bold">Priority</span><Select value={taskForm.priority} onChange={(value) => taskField('priority', value as TaskPriority)} options={TASK_PRIORITY.map(([value, label]) => ({ value, label }))} /></label>
             <label className="block"><span className="mb-1.5 block text-sm font-bold">Due date</span><Input type="date" value={taskForm.dueDate} onChange={(event) => taskField('dueDate', event.target.value)} /></label>
             <label className="block"><span className="mb-1.5 block text-sm font-bold">Owner</span><Select value={taskForm.assignedToUserId} onChange={(value) => taskField('assignedToUserId', value)} options={teamOptions} /></label>
             <label className="block"><span className="mb-1.5 block text-sm font-bold">Vendor</span><Select value={taskForm.vendorId} onChange={(value) => taskField('vendorId', value)} options={vendorOptions} /></label>
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">Wedding-day moment</span><Select value={taskForm.eventMomentId} onChange={(value) => taskField('eventMomentId', value)} options={momentOptions} /></label>
+            <label className="block"><span className="mb-1.5 block text-sm font-bold">Run-of-show item</span><Select value={taskForm.eventMomentId} onChange={(value) => taskField('eventMomentId', value)} options={momentOptions} /></label>
           </div>
           {taskError ? <div className="demo-alert demo-alert-danger">{taskError}</div> : null}
           <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => setTaskModalOpen(false)}>Cancel</Button><Button type="submit" disabled={busy}>{busy ? 'Saving…' : editingTaskId ? 'Save task' : 'Add task'}</Button></div>
         </form>
       </Modal>
 
-      <Modal open={momentModalOpen} title={editingMomentId ? 'Edit schedule moment' : 'Add a schedule moment'} description="Times are local to the wedding venue. Add the people, supplier, and setup notes needed to run it well." onClose={() => setMomentModalOpen(false)}>
+      <Modal open={momentModalOpen} title={editingMomentId ? 'Edit schedule item' : 'Add a schedule item'} description="Times are local to the wedding venue. Add the people, supplier, and setup notes needed to run it well." onClose={() => setMomentModalOpen(false)}>
         <form onSubmit={(event) => void onSaveMoment(event)} className="space-y-4">
           <label className="block"><span className="mb-1.5 block text-sm font-bold">Schedule item *</span><Input required value={momentForm.title} onChange={(event) => momentField('title', event.target.value)} placeholder="e.g. Ceremony begins" /></label>
           <div className="grid gap-4 sm:grid-cols-2">

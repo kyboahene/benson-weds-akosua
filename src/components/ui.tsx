@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
-import { Check, ChevronDown, Close } from './icons'
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
+import { ChevronDown, Close } from './icons'
 
 export function Modal({
   open,
@@ -42,8 +42,8 @@ export function Modal({
       <div className="app-modal-content">
         <header className="mb-5 flex items-start justify-between gap-4">
           <div>
-            <h2 id={titleId} className="display-title m-0 text-3xl font-semibold text-[#16294d]">{title}</h2>
-            {description ? <p id={descriptionId} className="mt-1 text-sm text-[#4a5a7a]">{description}</p> : null}
+            <h2 id={titleId} className="m-0 text-xl font-semibold text-[#17263F]">{title}</h2>
+            {description ? <p id={descriptionId} className="mt-1 text-sm text-[#5B6B82]">{description}</p> : null}
           </div>
           <button type="button" className="app-modal-close" aria-label="Close dialog" onClick={onClose}>
             <Close size={18} />
@@ -60,14 +60,14 @@ type ButtonVariant = 'primary' | 'gold' | 'outline' | 'danger' | 'ghost'
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#16294d] text-white shadow-[0_10px_24px_rgba(22,41,77,0.28)] hover:bg-[#1e3a6e] border border-[#16294d]',
+    'border border-[#17263F] bg-[#17263F] text-white hover:bg-[#24354F]',
   gold:
-    'bg-gradient-to-b from-[#d9b23a] to-[#c9a227] text-[#16294d] shadow-[0_10px_24px_rgba(201,162,39,0.35)] hover:brightness-105 border border-[#a8861a]/40',
+    'border border-[#B08A1E] bg-[#B08A1E] text-white hover:bg-[#96741A]',
   outline:
-    'bg-white/80 text-[#16294d] border border-[#16294d]/25 hover:border-[#a8861a] hover:text-[#a8861a]',
+    'border border-[#CBD3DF] bg-white text-[#17263F] hover:border-[#17263F]',
   danger:
-    'bg-white text-[#b42318] border border-[#b42318]/30 hover:bg-[#b42318] hover:text-white',
-  ghost: 'bg-transparent text-[#4a5a7a] border border-transparent hover:bg-[#16294d]/5 hover:text-[#16294d]',
+    'border border-[#E5B4AE] bg-white text-[#B42318] hover:bg-[#B42318] hover:text-white',
+  ghost: 'border border-transparent bg-transparent text-[#52627A] hover:bg-black/[0.04] hover:text-[#17263F]',
 }
 
 export function Button({
@@ -79,7 +79,7 @@ export function Button({
   return (
     <button
       {...props}
-      className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses[variant]} ${className}`}
+      className={`inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B08A1E] disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses[variant]} ${className}`}
     >
       {children}
     </button>
@@ -88,7 +88,7 @@ export function Button({
 
 /* ---------- Inputs ---------- */
 const fieldClasses =
-  'w-full rounded-xl border border-[#16294d]/20 bg-white px-3.5 py-2.5 text-[15px] text-[#16294d] outline-none transition placeholder:text-[#16294d]/35 focus:border-[#c9a227]'
+  'h-11 w-full rounded-lg border border-[#C4CEDD] bg-white px-3 text-[15px] text-[#17263F] outline-none transition-colors placeholder:text-[#8494AC] focus:border-[#17263F] focus:ring-2 focus:ring-[#B08A1E]/30 disabled:opacity-50'
 
 export function Input({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`${fieldClasses} ${className}`} />
@@ -100,13 +100,13 @@ export function Textarea({ className = '', ...props }: TextareaHTMLAttributes<HT
 
 export function FieldLabel({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
   return (
-    <label htmlFor={htmlFor} className="mb-1.5 block text-[13px] font-bold uppercase tracking-wide text-[#16294d]/70">
+    <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-semibold text-[#2B3B55]">
       {children}
     </label>
   )
 }
 
-/* ---------- Custom Select (dropdown, no native <select>) ---------- */
+/* ---------- Select: styled native <select> (same API everywhere) ---------- */
 export type SelectOption = { value: string; label: string }
 
 export function Select({
@@ -122,51 +122,27 @@ export function Select({
   placeholder?: string
   disabled?: boolean
 }) {
-  const [open, setOpen] = useState(false)
-  const selected = options.find((o) => o.value === value)
-
+  const hasValue = options.some((o) => o.value === value)
   return (
     <div className="relative">
-      <button
-        type="button"
+      <select
+        value={value}
         disabled={disabled}
-        onClick={() => setOpen((v) => !v)}
-        className={`${fieldClasses} flex items-center justify-between gap-2 text-left disabled:opacity-50`}
-        aria-haspopup="listbox"
-        aria-expanded={open}
+        onChange={(event) => onChange(event.target.value)}
+        className={`${fieldClasses} appearance-none pr-9`}
       >
-        <span className={selected ? '' : 'text-[#16294d]/40'}>{selected?.label ?? placeholder}</span>
-        <ChevronDown size={16} className={`shrink-0 text-[#a8861a] transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open ? (
-        <>
-          <button type="button" aria-label="Close" className="fixed inset-0 z-30 cursor-default" onClick={() => setOpen(false)} />
-          <ul
-            role="listbox"
-            className="absolute z-40 mt-1.5 max-h-64 w-full overflow-auto rounded-xl border border-[#16294d]/15 bg-white py-1.5 shadow-[0_18px_40px_rgba(22,41,77,0.22)]"
-          >
-            {options.map((o) => (
-              <li key={o.value}>
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={o.value === value}
-                  className={`flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-[15px] transition hover:bg-[#c9a227]/15 ${
-                    o.value === value ? 'font-bold text-[#16294d]' : 'text-[#16294d]/80'
-                  }`}
-                  onClick={() => {
-                    onChange(o.value)
-                    setOpen(false)
-                  }}
-                >
-                  {o.label}
-                  {o.value === value ? <Check size={15} className="shrink-0 text-[#a8861a]" /> : null}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
+        {placeholder && !hasValue ? (
+          <option value="" disabled hidden>
+            {placeholder}
+          </option>
+        ) : null}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#52627A]" />
     </div>
   )
 }
@@ -175,7 +151,7 @@ export function Select({
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <section
-      className={`rounded-3xl border border-[#16294d]/10 bg-white/90 p-5 shadow-[0_18px_45px_rgba(22,41,77,0.10)] backdrop-blur sm:p-6 ${className}`}
+      className={`rounded-xl border border-[#DFE4EC] bg-white p-5 ${className}`}
     >
       {children}
     </section>
@@ -184,12 +160,12 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 
 export function Badge({ children, tone = 'navy' }: { children: ReactNode; tone?: 'navy' | 'gold' | 'soft' }) {
   const tones = {
-    navy: 'border-[#16294d]/15 bg-[#16294d] text-white',
-    gold: 'border-[#a8861a]/40 bg-[#c9a227]/15 text-[#7a5f0e]',
-    soft: 'border-[#16294d]/15 bg-white text-[#4a5a7a]',
+    navy: 'border-[#17263F] bg-[#17263F] text-white',
+    gold: 'border-[#E3D5A8] bg-[#FAF3DC] text-[#7A5F0E]',
+    soft: 'border-[#DFE4EC] bg-[#F1F4F8] text-[#43536B]',
   } as const
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold ${tones[tone]}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${tones[tone]}`}>
       {children}
     </span>
   )
@@ -205,19 +181,14 @@ export function Checkbox({
   label: ReactNode
 }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[#16294d]">
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
-          checked ? 'border-[#a8861a] bg-[#c9a227] text-white' : 'border-[#16294d]/30 bg-white hover:border-[#a8861a]'
-        }`}
-      >
-        {checked ? <Check size={13} strokeWidth={3.5} /> : null}
-      </button>
-      <span onClick={() => onChange(!checked)}>{label}</span>
+    <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[#17263F]">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="h-5 w-5 shrink-0 cursor-pointer accent-[#17263F]"
+      />
+      <span>{label}</span>
     </label>
   )
 }

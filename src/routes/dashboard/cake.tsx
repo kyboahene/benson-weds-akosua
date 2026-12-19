@@ -165,10 +165,9 @@ function CakePage() {
   }
 
   return (
-    <main>
+    <main className="mx-auto w-full max-w-3xl">
       <div className="mb-6">
-        <p className="island-kicker mb-1">Wedding planning</p>
-        <h1 className="display-title mb-1 flex items-center gap-3 text-4xl font-semibold"><Cake className="text-[#a8861a]" size={30} /> Cake &amp; design brief</h1>
+        <h1 className="m-0 mb-1 flex items-center gap-2 text-2xl font-bold text-[#17263F]"><Cake className="text-[#a8861a]" size={26} /> Cake &amp; design brief</h1>
         <p className="m-0 max-w-2xl text-sm text-[var(--sea-ink-soft)]">Keep serving count, flavors, icing, delivery, and setup requirements together for the cake supplier. Save first, then print or copy the brief to send it.</p>
       </div>
 
@@ -187,7 +186,7 @@ function CakePage() {
             <h3 className="m-0 text-base font-bold">Wedding cake brief{cakeStatusLabel(brief.status) ? ` · ${cakeStatusLabel(brief.status)}` : ''}</h3>
             <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
               {briefSummaryLines.map(([label, value]) => (
-                <div key={label}><dt className="text-xs font-bold uppercase tracking-wide text-[var(--sea-ink-soft)]">{label}</dt><dd className="m-0 text-sm">{value}</dd></div>
+                <div key={label}><dt className="text-sm font-semibold text-[var(--sea-ink-soft)]">{label}</dt><dd className="m-0 text-sm">{value}</dd></div>
               ))}
             </dl>
             {brief.referenceUrl ? <div className="mt-4"><p className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--sea-ink-soft)]">Reference photo{brief.referenceName ? ` · ${brief.referenceName}` : ''}</p><img src={brief.referenceUrl} alt="Cake design reference" className="max-h-64 rounded-xl object-contain" /></div> : null}
@@ -202,7 +201,7 @@ function CakePage() {
             <label className="block"><span className="mb-1.5 block text-sm font-bold">Servings *</span><Input required type="number" min="1" step="1" value={form.servings} onChange={(event) => setField('servings', event.target.value)} /></label>
             <label className="block"><span className="mb-1.5 block text-sm font-bold">Number of tiers *</span><Input required type="number" min="1" step="1" value={form.tierCount} onChange={(event) => setField('tierCount', event.target.value)} /></label>
             <label className="block"><span className="mb-1.5 block text-sm font-bold">Agreed quote</span><Input type="number" min="0" step="0.01" value={form.quoteAmount} onChange={(event) => setField('quoteAmount', event.target.value)} placeholder="0.00" /></label>
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">Order status</span><Select value={form.status} onChange={(value) => setField('status', value)} options={CAKE_STATUS_OPTIONS} placeholder="No status yet" /><span className="mt-1 block text-xs text-[var(--sea-ink-soft)]">Track where this order stands: enquiry sent → quoted → booked → paid.</span></label>
+            <div className="sm:col-span-3"><span className="mb-1.5 block text-sm font-bold">Order status</span><div className="seg-group" role="group" aria-label="Cake order status">{CAKE_STATUS_OPTIONS.map((option) => (<button key={option.value} type="button" aria-pressed={form.status === option.value} className="seg-btn" onClick={() => setField('status', option.value)}>{option.label}</button>))}</div><span className="mt-1 block text-xs text-[var(--sea-ink-soft)]">Tap where this order stands. Update it as the baker replies.</span></div>
           </div>
           {brief?.quoteAmount != null ? <p className="mt-3 text-sm text-[var(--sea-ink-soft)]">Current quote: <strong>{formatMoney(brief.quoteAmount, brief.currency ?? 'GHS')}</strong>. For payment tracking, link the cake vendor to a budget item in <Link to="/dashboard/budget" className="font-semibold">Budget &amp; payments</Link>.</p> : null}
         </section>

@@ -155,7 +155,7 @@ function GuestLogisticsPage() {
   return (
     <main>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div><p className="island-kicker mb-1">Wedding planning</p><h1 className="display-title mb-1 text-4xl font-semibold">Guest logistics</h1><p className="m-0 max-w-2xl text-sm text-[var(--sea-ink-soft)]">Build the seating plan in order. A guest’s party size counts toward a table’s capacity, so a party of 4 needs 4 seats.</p></div>
+        <div><h1 className="m-0 mb-1 text-2xl font-bold text-[#17263F]">Guest logistics</h1><p className="m-0 max-w-2xl text-sm text-[var(--sea-ink-soft)]">Build the seating plan in order. A guest’s party size counts toward a table’s capacity, so a party of 4 needs 4 seats.</p></div>
         <Button type="button" onClick={startCreateTable}><Plus size={17} /> Add seating table</Button>
       </div>
 
@@ -165,12 +165,7 @@ function GuestLogisticsPage() {
         ))}
       </ol>
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="demo-panel !p-4"><p className="m-0 text-xs font-bold uppercase tracking-wide text-[var(--sea-ink-soft)]">Guest records</p><p className="display-title m-0 mt-1 text-2xl font-semibold">{plan ? totalGuestCount : '—'}</p></div>
-        <div className="demo-panel !p-4"><p className="m-0 text-xs font-bold uppercase tracking-wide text-[var(--sea-ink-soft)]">People in guest parties</p><p className="display-title m-0 mt-1 text-2xl font-semibold">{plan ? totalPartySize : '—'}</p></div>
-        <div className="demo-panel !p-4"><p className="m-0 text-xs font-bold uppercase tracking-wide text-[var(--sea-ink-soft)]">Guest records seated</p><p className="display-title m-0 mt-1 text-2xl font-semibold">{plan ? `${assignedCount} / ${totalGuestCount}` : '—'}</p></div>
-        <div className="demo-panel !p-4"><p className="m-0 text-xs font-bold uppercase tracking-wide text-[var(--sea-ink-soft)]">Seats allocated / open</p><p className="display-title m-0 mt-1 text-2xl font-semibold">{plan ? `${assignedSeatCount} / ${Math.max(0, totalSeats - assignedSeatCount)}` : '—'}</p></div>
-      </div>
+            <p className="mb-5 text-sm text-[var(--sea-ink-soft)]">{plan ? `${totalGuestCount} guest records · ${totalPartySize} people · ${assignedCount} seated · ${Math.max(0, totalSeats - assignedSeatCount)} open seats` : 'Loading guest counts…'}</p>
 
       <Modal open={tableModalOpen} title={editingTableId ? 'Edit seating table' : 'Add a seating table'} description="Set a guest capacity and location. The planner prevents assigning more people than the table can seat." onClose={() => setTableModalOpen(false)}>
         <form onSubmit={(event) => void onSaveTable(event)} className="space-y-4">
@@ -184,8 +179,8 @@ function GuestLogisticsPage() {
 
       <section className="demo-panel mb-5">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="demo-section-title m-0">Step 1 · Seating tables</h2><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">Create the tables first. Capacity and assignments update together below.</p></div></div>
-        {!plan ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">{Array.from({ length: 6 }, (_, i) => <div key={i} className="demo-card"><Skeleton className="h-5 w-1/2" /><Skeleton className="mt-3 h-4 w-1/3" /><Skeleton className="mt-4 h-3 w-full" /></div>)}</div> : plan.tables.length === 0 ? <EmptyState>Create seating tables, then assign confirmed guests to their seats.</EmptyState> : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tablePagination.items.map((table) => <article key={table._id} className="demo-card">
+        {!plan ? <div className="flex flex-col gap-2" aria-busy="true">{Array.from({ length: 6 }, (_, i) => <div key={i} className="demo-card"><Skeleton className="h-5 w-1/2" /><Skeleton className="mt-3 h-4 w-1/3" /><Skeleton className="mt-4 h-3 w-full" /></div>)}</div> : plan.tables.length === 0 ? <EmptyState>Create seating tables, then assign confirmed guests to their seats.</EmptyState> : (
+          <div className="flex flex-col gap-2">{tablePagination.items.map((table) => <article key={table._id} className="demo-card">
             <div className="flex items-start justify-between gap-2"><div><h3 className="m-0 text-base font-bold">{table.name}</h3><p className="mt-1 text-sm text-[var(--sea-ink-soft)]">{table.location || 'Location not set'}</p></div><div className="flex"><button type="button" aria-label={`Edit ${table.name}`} title="Edit" className="icon-action" onClick={() => startEditTable(table._id)}><Edit size={19} /></button>{isAdmin ? <button type="button" aria-label={`Delete ${table.name}`} title="Delete" className="icon-action icon-action-danger" onClick={() => void onDeleteTable(table._id, table.name)}><Delete size={19} /></button> : null}</div></div>
             <p className="mt-3"><span className="demo-pill">{table.guestCount} guest records · {table.seatsUsed} / {table.capacity} seats</span></p>
             {table.guests.length > 0 ? <p className="m-0 text-xs text-[var(--sea-ink-soft)]">{table.guests.slice(0, 3).map((guest) => guest.fullName).join(' · ')}{table.guests.length > 3 ? ` · +${table.guests.length - 3} more` : ''}</p> : <p className="m-0 text-xs text-[var(--sea-ink-soft)]">No guests assigned yet</p>}
@@ -221,7 +216,7 @@ function GuestLogisticsPage() {
                   ) : (
                     <>
                       <div>{[guest.mealPreference, guest.dietaryNotes, guest.accessibilityNeeds].filter(Boolean).join(' · ') || 'No special requests'}</div>
-                      <Button type="button" variant="outline" className="mt-2 !px-2.5 !py-1 text-xs" onClick={() => startEditNeeds(guest)}>Edit meal &amp; needs</Button>
+                      <Button type="button" variant="outline" className="mt-2 !h-8 !px-2.5 !py-1 text-xs" onClick={() => startEditNeeds(guest)}>Edit meal &amp; needs</Button>
                     </>
                   )}
                 </td>
