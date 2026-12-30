@@ -10,5 +10,5 @@ export const Route = createFileRoute('/checkin')({
 
 function CheckinPage() {
   const { e } = Route.useSearch()
-  return <GuestLanding qrToken={e} />
+  return <GuestLanding qrToken={e} autoOpenForm />
 }

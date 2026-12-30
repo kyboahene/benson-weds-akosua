@@ -57,7 +57,7 @@ function MessagesPage() {
                   <strong>{campaign.title}</strong>
                   <span className="flex gap-2">
                     {audience ? <span className="demo-pill">{audience}</span> : null}
-                    <span className="demo-pill">{campaign.status === 'MOCK' ? 'MOCK (no Hubtel keys)' : campaign.status}</span>
+                    <span className="demo-pill">{campaign.status === 'MOCK' ? 'MOCK (not delivered)' : campaign.status}</span>
                     <span className="demo-pill">{formatDateTime(campaign.createdAt)}</span>
                   </span>
                 </div>

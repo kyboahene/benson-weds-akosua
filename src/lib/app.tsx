@@ -20,7 +20,10 @@ export const convexConfigured = Boolean(import.meta.env.VITE_CONVEX_URL)
 export type AuthUser = {
   _id: string
   name: string
-  email: string
+  email: string | null
+  phone?: string | null
+  usesPin?: boolean
+  isLocked?: boolean
   role: 'ADMIN' | 'ORGANIZER' | 'REGISTRAR' | 'HELPER'
   isActive: boolean
   createdAt: number
@@ -31,7 +34,8 @@ type AuthState = {
   user: AuthUser | null
   /** false while we're still reading localStorage / validating the session. */
   ready: boolean
-  login: (email: string, password: string) => Promise<void>
+  /** `identifier` is an email (admins) or a phone number (team members); `secret` is the password or PIN. */
+  login: (identifier: string, secret: string) => Promise<void>
   logout: () => Promise<void>
 }
 
@@ -63,8 +67,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const me = useQuery(api.auth.me, token ? { token } : 'skip') as AuthUser | null | undefined
 
   const login = useCallback(
-    async (email: string, password: string) => {
-      const result = await loginAction({ email, password })
+    async (identifier: string, secret: string) => {
+      const result = await loginAction({ identifier, secret })
       setToken(result.token)
       try {
         window.localStorage.setItem(STORAGE_KEY, result.token)
@@ -110,13 +114,14 @@ export function useAuth(): AuthState {
 }
 
 export const ATTENDING_FOR_OPTIONS = [
-  { value: 'BRIDE', label: "Here for the Bride" },
-  { value: 'GROOM', label: "Here for the Groom" },
-  { value: 'BRIDE_FAMILY', label: "Bride's Family" },
-  { value: 'GROOM_FAMILY', label: "Groom's Family" },
+  { value: 'BRIDE', label: 'Akosua (Bride)' },
+  { value: 'GROOM', label: 'Yaw (Groom)' },
+  { value: 'BRIDE_FAMILY', label: "Akosua's Family" },
+  { value: 'GROOM_FAMILY', label: "Yaw's Family" },
 ] as const
 
 export type AttendingFor = 'BRIDE' | 'GROOM' | 'BOTH' | 'BRIDE_FAMILY' | 'GROOM_FAMILY' | 'FRIEND' | 'OTHER'
+export type GuestRegistrationType = 'INDIVIDUAL' | 'GROUP'
 
 const LEGACY_ATTENDING_FOR_LABELS: Partial<Record<AttendingFor, string>> = {
   BOTH: 'Here for the Couple',
@@ -128,6 +133,21 @@ export function attendingForLabel(value: string): string {
   return ATTENDING_FOR_OPTIONS.find((o) => o.value === value)?.label
     ?? LEGACY_ATTENDING_FOR_LABELS[value as AttendingFor]
     ?? value
+}
+
+export function guestAttendingForList(guest: { attendingFor: string; attendingForList?: string[] }): AttendingFor[] {
+  if (guest.attendingForList && guest.attendingForList.length > 0) {
+    return Array.from(new Set(guest.attendingForList)) as AttendingFor[]
+  }
+  if (guest.attendingFor === 'BOTH') return ['BRIDE', 'GROOM']
+  return [guest.attendingFor as AttendingFor]
+}
+
+export function attendingForLabels(guest: { attendingFor: string; attendingForList?: string[] }): string {
+  if (guest.attendingForList && guest.attendingForList.length > 0) {
+    return Array.from(new Set(guest.attendingForList)).map(attendingForLabel).join(', ')
+  }
+  return attendingForLabel(guest.attendingFor)
 }
 
 export function formatDateTime(ts: number): string {

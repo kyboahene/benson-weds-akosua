@@ -89,7 +89,7 @@ export function Button({
 
 /* ---------- Inputs ---------- */
 const fieldClasses =
-  'h-11 w-full rounded-lg border border-[#C4CEDD] bg-white px-3 text-[15px] text-[#17263F] outline-none transition-colors placeholder:text-[#64748B] focus:border-[#17263F] focus:ring-2 focus:ring-[#B08A1E]/30 disabled:opacity-50'
+  'h-11 w-full rounded-lg border border-[#C4CEDD] bg-white px-3 text-[15px] text-[#17263F] outline-none transition-colors placeholder:text-[#64748B] focus:border-[#17263F] disabled:opacity-50'
 
 export function Input({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
   return <input {...props} className={`${fieldClasses} ${className}`} />

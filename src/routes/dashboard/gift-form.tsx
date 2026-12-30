@@ -32,12 +32,67 @@ type GiftRecord = {
   amount?: number
   currency?: string
   notes?: string
+  canEdit?: boolean
 }
 
 type GuestOption = { _id: string; fullName: string; phone: string }
 
+const PICKER_LIMIT = 8
+
+/** Pick a registered guest. Lists everyone when there are 10 or fewer; otherwise search by name or phone. */
+function GuestPicker({ guests, value, onChange }: { guests: GuestOption[]; value: string; onChange: (id: string) => void }) {
+  const [query, setQuery] = useState('')
+  const selected = guests.find((guest) => guest._id === value)
+
+  if (selected) {
+    return (
+      <div className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-[#C4CEDD] bg-white px-3.5 py-2">
+        <span className="min-w-0 truncate text-sm font-semibold">{selected.fullName} <span className="font-normal text-[var(--sea-ink-soft)]">· {selected.phone}</span></span>
+        <button type="button" onClick={() => { onChange(''); setQuery('') }} className="shrink-0 cursor-pointer text-sm font-semibold underline underline-offset-4">Change</button>
+      </div>
+    )
+  }
+
+  const needle = query.trim().toLowerCase()
+  const digits = needle.replace(/\D/g, '')
+  const matches = needle
+    ? guests.filter((guest) => guest.fullName.toLowerCase().includes(needle) || (digits.length > 0 && guest.phone.replace(/\D/g, '').includes(digits)))
+    : guests
+  const searchable = guests.length > 10
+  const shown = searchable ? matches.slice(0, PICKER_LIMIT) : matches
+
+  return (
+    <div>
+      {searchable ? (
+        <Input
+          type="search"
+          autoComplete="off"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={`Search ${guests.length} guests by name or phone`}
+          aria-label="Search guests"
+        />
+      ) : null}
+      <ul className="m-0 mt-2 max-h-72 list-none overflow-y-auto rounded-xl border border-[#C4CEDD] bg-white p-0">
+        {shown.map((guest) => (
+          <li key={guest._id} className="border-b border-[#E5EAF2] last:border-b-0">
+            <button type="button" onClick={() => onChange(guest._id)} className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-2 text-left text-sm hover:bg-[#F3F5F9]">
+              <span className="min-w-0 truncate font-semibold">{guest.fullName}</span>
+              <span className="shrink-0 text-[var(--sea-ink-soft)]">{guest.phone}</span>
+            </button>
+          </li>
+        ))}
+        {shown.length === 0 ? <li className="px-3.5 py-3 text-sm text-[var(--sea-ink-soft)]">No guest matches “{query.trim()}”. Choose “Not on guest list” above to record this donor by name.</li> : null}
+      </ul>
+      {searchable && matches.length > shown.length ? (
+        <span className="mt-1 block text-xs text-[var(--sea-ink-soft)]">Showing {shown.length} of {matches.length}. Keep typing to narrow the list.</span>
+      ) : null}
+    </div>
+  )
+}
+
 function GiftFormPage() {
-  const { token } = useAuth()
+  const { token, user } = useAuth()
   const { giftId, guestId: preselectedGuestId } = Route.useSearch()
   const navigate = useNavigate()
 
@@ -47,6 +102,7 @@ function GiftFormPage() {
   const guests = useQuery(api.guests.listGuests, token ? { token } : 'skip') as GuestOption[] | undefined
   const createGift = useMutation(api.gifts.createGift)
   const updateGift = useMutation(api.gifts.updateGift)
+  const deleteGift = useMutation(api.gifts.deleteGift)
 
   const [donorName, setDonorName] = useState('')
   const [donorPhone, setDonorPhone] = useState('')
@@ -131,13 +187,25 @@ function GiftFormPage() {
       if (giftId) {
         await updateGift({ ...payload, giftId: giftId as never })
       } else {
-        await createGift(payload)
+        const created = await createGift(payload)
+        await navigate({ to: '/dashboard/gifts', search: { created: created.reference } })
+        return
       }
-      await navigate({ to: '/dashboard/gifts' })
+      await navigate({ to: '/dashboard/gifts', search: { created: undefined } })
     } catch (cause) {
       setError(errorMessage(cause))
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function onDeleteGift() {
+    if (!token || !gift || !window.confirm(`Delete gift from ${gift.donorName}?`)) return
+    try {
+      await deleteGift({ token, giftId: gift._id as never })
+      await navigate({ to: '/dashboard/gifts', search: { created: undefined } })
+    } catch (cause) {
+      setError(errorMessage(cause))
     }
   }
 
@@ -147,14 +215,24 @@ function GiftFormPage() {
       <div className="demo-panel">
         <h1 className="display-title m-0 text-3xl font-semibold">Gift not found</h1>
         <p className="text-[var(--sea-ink-soft)]">This gift may have been removed from the list.</p>
-        <Link to="/dashboard/gifts" className="demo-button no-underline">Back to gifts</Link>
+        <Link to="/dashboard/gifts" search={{ created: undefined }} className="demo-button no-underline">Back to gifts</Link>
+      </div>
+    )
+  }
+
+  if (gift && gift.canEdit === false) {
+    return (
+      <div className="demo-panel">
+        <h1 className="display-title m-0 text-3xl font-semibold">You can’t edit this gift</h1>
+        <p className="text-[var(--sea-ink-soft)]">You can edit gifts you recorded yourself. Everyone else’s are view-only.</p>
+        <Link to="/dashboard/gifts" search={{ created: undefined }} className="demo-button no-underline">Back to gifts</Link>
       </div>
     )
   }
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link to="/dashboard/gifts" className="mb-5 inline-flex items-center gap-2 text-sm font-semibold no-underline">
+      <Link to="/dashboard/gifts" search={{ created: undefined }} className="mb-5 inline-flex items-center gap-2 text-sm font-semibold no-underline">
         <ArrowLeft size={16} /> Back to gifts
       </Link>
       <div className="mb-5">
@@ -167,7 +245,7 @@ function GiftFormPage() {
         <div>
           <fieldset className="border-0 p-0 pb-5">
             <legend className="mb-3 text-sm font-bold">Step 1 · Who gave this gift?</legend>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4">
               <div className="block">
                 <span className="mb-1 block text-sm font-bold">Donor type *</span>
                 <Select label="Donor type"
@@ -204,17 +282,9 @@ function GiftFormPage() {
                 </div>
               ) : null}
               {donorType === 'INDIVIDUAL' && donorSource === 'GUEST' ? (
-                <div className="block sm:col-span-2">
+                <div className="block">
                   <span className="mb-1 block text-sm font-bold">Choose the guest *</span>
-                  {guests === undefined ? <Skeleton className="h-11 w-full rounded-xl" /> : <Select label="Choose the guest"
-                    value={guestId}
-                    onChange={setGuestId}
-                    placeholder="Select a registered guest"
-                    options={(guests ?? []).map((g) => ({
-                      value: g._id,
-                      label: `${g.fullName} — ${g.phone}`,
-                    }))}
-                  />}
+                  {guests === undefined ? <Skeleton className="h-11 w-full rounded-xl" /> : <GuestPicker guests={guests} value={guestId} onChange={setGuestId} />}
                   {guests?.length === 0 ? <span className="mt-1 block text-xs text-[var(--sea-ink-soft)]">No guests are registered yet. Choose “Not on guest list” to record this donor by name.</span> : null}
                 </div>
               ) : donorType === 'ORGANIZATION' || donorSource === 'OTHER' ? (
@@ -248,7 +318,7 @@ function GiftFormPage() {
           </section>
           <fieldset className="p-0 pt-5">
             <legend className="mb-3 text-sm font-bold">Step 3 · Gift details</legend>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4">
               <div className="block">
                 <span className="mb-1 block text-sm font-bold">Gift category *</span>
                 <Select label="Gift category"
@@ -277,7 +347,7 @@ function GiftFormPage() {
                   </label>
                 </>
               ) : null}
-              <label className="block sm:col-span-2">
+              <label className="block">
                 <span className="mb-1 block text-sm font-bold">Notes (optional)</span>
                 <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Handed to usher…, message card says…" />
               </label>
@@ -289,9 +359,14 @@ function GiftFormPage() {
           <Button type="submit" disabled={busy}>
             {busy ? 'Saving…' : giftId ? 'Save gift' : 'Record gift'}
           </Button>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => void navigate({ to: '/dashboard/gifts' })}>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void navigate({ to: '/dashboard/gifts', search: { created: undefined } })}>
             Cancel
           </Button>
+          {gift && user?.role === 'ADMIN' ? (
+            <Button type="button" variant="outline" className="ml-auto !border-[#b3402f]/40 !text-[#b3402f]" disabled={busy} onClick={() => void onDeleteGift()}>
+              Delete gift
+            </Button>
+          ) : null}
         </div>
       </form>
     </div>

@@ -30,11 +30,9 @@ import type { DataModel } from "./dataModel.js";
 type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
-  readonly HUBTEL_API_URL: string | undefined;
-  readonly HUBTEL_CLIENT_ID: string | undefined;
-  readonly HUBTEL_CLIENT_SECRET: string | undefined;
-  readonly HUBTEL_SENDER_ID: string | undefined;
-  readonly HUBTEL_SEND_URL: string | undefined;
+  readonly ARKESEL_API_KEY: string | undefined;
+  readonly ARKESEL_SANDBOX: string | undefined;
+  readonly ARKESEL_SENDER_ID: string | undefined;
 };
 
 /**

@@ -7,12 +7,12 @@ export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'Benson & Yeboah Wedding — Guest Registration' },
+      { name: 'viewport', content: 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover' },
+      { title: 'Yaw & Akosua Wedding — Guest Registration' },
       {
         name: 'description',
         content:
-          'Register as a guest for the wedding of Dr. Yaw Obeng Benson & Dr. Akosua Nyanta Yeboah, and download the programme.',
+          'Register as a guest for the Yaw & Akosua wedding (Dr. Yaw Obeng Benson & Dr. Akosua Nyanta Yeboah), and download the programme.',
       },
     ],
     links: [{ rel: 'stylesheet', href: appCss }],

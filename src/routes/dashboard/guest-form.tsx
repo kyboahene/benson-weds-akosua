@@ -1,12 +1,19 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery } from 'convex/react'
 import { ArrowLeft, UserPlus } from '../../components/icons'
 import { api } from '../../../convex/_generated/api'
-import { GuestFields, emptyGuestForm, type GuestFormValue } from '../../components/GuestForm'
-import { Button, Checkbox, Input, Select } from '../../components/ui'
+import {
+  GuestFields,
+  buildGuestPayload,
+  emptyGuestForm,
+  focusGuestErrorField,
+  type GuestFormFieldErrorKey,
+  type GuestFormValue,
+} from '../../components/GuestForm'
+import { Button, Checkbox } from '../../components/ui'
 import { FormSkeleton, ListSkeleton, Skeleton } from '../../components/dashboard-ui'
-import { errorMessage, formatDateTime, formatMoney, type AttendingFor, useAuth } from '../../lib/app'
+import { ATTENDING_FOR_OPTIONS, errorMessage, formatDateTime, formatMoney, guestAttendingForList, type GuestRegistrationType, useAuth } from '../../lib/app'
 
 export const Route = createFileRoute('/dashboard/guest-form')({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -21,14 +28,13 @@ type GuestRecord = {
   phone: string
   email?: string
   attendingFor: string
+  attendingForList?: string[]
+  registrationType?: GuestRegistrationType
   relationship?: string
-  rsvpStatus?: 'PENDING' | 'CONFIRMED' | 'DECLINED'
-  mealPreference?: string
-  dietaryNotes?: string
-  accessibilityNeeds?: string
   partySize: number
   notes?: string
   groupIds: string[]
+  canEdit?: boolean
 }
 
 function GuestFormPage() {
@@ -48,14 +54,13 @@ function GuestFormPage() {
   const createGuest = useMutation(api.guests.createGuest)
   const updateGuest = useMutation(api.guests.updateGuest)
   const linkGiftToGuest = useMutation(api.gifts.linkGiftToGuest)
+  const deleteGuest = useMutation(api.guests.deleteGuest)
 
+  const formRef = useRef<HTMLFormElement>(null)
   const [form, setForm] = useState<GuestFormValue>(emptyGuestForm)
   const [groupIds, setGroupIds] = useState<string[]>([])
-  const [rsvpStatus, setRsvpStatus] = useState<'PENDING' | 'CONFIRMED' | 'DECLINED'>('PENDING')
-  const [mealPreference, setMealPreference] = useState('')
-  const [dietaryNotes, setDietaryNotes] = useState('')
-  const [accessibilityNeeds, setAccessibilityNeeds] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [invalidField, setInvalidField] = useState<GuestFormFieldErrorKey | null>(null)
   const [busy, setBusy] = useState(false)
   const [linkingGiftId, setLinkingGiftId] = useState<string | null>(null)
 
@@ -64,27 +69,25 @@ function GuestFormPage() {
   useEffect(() => {
     if (guestId) {
       if (!guest) return
+      const registrationType: GuestRegistrationType =
+        guest.registrationType ?? (guest.partySize > 1 ? 'GROUP' : 'INDIVIDUAL')
+      const validAttendingFor = guestAttendingForList(guest).filter((value) =>
+        ATTENDING_FOR_OPTIONS.some((option) => option.value === value),
+      )
       setForm({
+        registrationType,
         fullName: guest.fullName,
         phone: guest.phone,
         email: guest.email ?? '',
-        attendingFor: guest.attendingFor as AttendingFor,
+        attendingForList: validAttendingFor,
         relationship: guest.relationship ?? '',
-        partySize: guest.partySize,
+        partySize: registrationType === 'GROUP' ? String(guest.partySize) : '',
         notes: guest.notes ?? '',
       })
       setGroupIds(guest.groupIds)
-      setRsvpStatus(guest.rsvpStatus ?? 'PENDING')
-      setMealPreference(guest.mealPreference ?? '')
-      setDietaryNotes(guest.dietaryNotes ?? '')
-      setAccessibilityNeeds(guest.accessibilityNeeds ?? '')
     } else {
       setForm(emptyGuestForm)
       setGroupIds([])
-      setRsvpStatus('PENDING')
-      setMealPreference('')
-      setDietaryNotes('')
-      setAccessibilityNeeds('')
     }
     setError(null)
   }, [guestId, guest])
@@ -92,27 +95,20 @@ function GuestFormPage() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     if (!token) return
-    const attendingFor = form.attendingFor
-    if (!attendingFor) {
-      setError('Choose who this guest is here for.')
+    const built = buildGuestPayload(form)
+    if (built.error !== null) {
+      setError(built.error)
+      setInvalidField(built.field)
+      focusGuestErrorField(formRef.current, built.field)
       return
     }
+    setInvalidField(null)
     setError(null)
     setBusy(true)
     const payload = {
       token,
-      fullName: form.fullName,
-      phone: form.phone,
-      email: form.email || undefined,
-      attendingFor,
-      relationship: form.relationship && form.relationship !== 'Other' ? form.relationship : undefined,
-      partySize: form.partySize,
-      notes: form.notes || undefined,
+      ...built.payload,
       groupIds: (canManageGroups ? groupIds : guest?.groupIds ?? []) as never[],
-      rsvpStatus,
-      mealPreference: mealPreference || undefined,
-      dietaryNotes: dietaryNotes || undefined,
-      accessibilityNeeds: accessibilityNeeds || undefined,
     }
 
     try {
@@ -142,12 +138,32 @@ function GuestFormPage() {
     }
   }
 
+  async function onDeleteGuest() {
+    if (!token || !guest || !window.confirm(`Delete ${guest.fullName}? Gifts they gave stay on record (unlinked).`)) return
+    try {
+      await deleteGuest({ token, guestId: guest._id as never })
+      await navigate({ to: '/dashboard/guests' })
+    } catch (cause) {
+      setError(errorMessage(cause))
+    }
+  }
+
   if (guestId && !guests) return <FormSkeleton fields={8} />
   if (guestId && guests && !guest) {
     return (
       <div className="demo-panel">
         <h1 className="display-title m-0 text-3xl font-semibold">Guest not found</h1>
         <p className="text-[var(--sea-ink-soft)]">This guest may have been removed from the list.</p>
+        <Link to="/dashboard/guests" className="demo-button no-underline">Back to guests</Link>
+      </div>
+    )
+  }
+
+  if (guest && guest.canEdit === false) {
+    return (
+      <div className="demo-panel">
+        <h1 className="display-title m-0 text-3xl font-semibold">You can’t edit this guest</h1>
+        <p className="text-[var(--sea-ink-soft)]">You can edit guests you registered yourself. Everyone else is view-only.</p>
         <Link to="/dashboard/guests" className="demo-button no-underline">Back to guests</Link>
       </div>
     )
@@ -164,17 +180,15 @@ function GuestFormPage() {
         </h1>
       </div>
 
-      <form onSubmit={onSubmit} className="demo-panel">
-        <GuestFields value={form} onChange={setForm} />
-        <section className="mt-6 border-t border-[var(--line)] pt-5">
-          <h2 className="demo-section-title mb-4">RSVP &amp; guest needs</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="block"><span className="mb-1.5 block text-sm font-bold">Attendance</span><Select label="Attendance" value={rsvpStatus} onChange={(value) => setRsvpStatus(value as typeof rsvpStatus)} options={[{ value: 'PENDING', label: 'Awaiting RSVP' }, { value: 'CONFIRMED', label: 'Confirmed' }, { value: 'DECLINED', label: 'Declined' }]} /></div>
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">Meal preference</span><Input value={mealPreference} onChange={(event) => setMealPreference(event.target.value)} placeholder="Menu choice or meal name" /></label>
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">Dietary requirements</span><Input value={dietaryNotes} onChange={(event) => setDietaryNotes(event.target.value)} placeholder="Allergies, vegetarian, halal…" /></label>
-            <label className="block"><span className="mb-1.5 block text-sm font-bold">Accessibility needs</span><Input value={accessibilityNeeds} onChange={(event) => setAccessibilityNeeds(event.target.value)} placeholder="Step-free access, hearing support…" /></label>
-          </div>
-        </section>
+      <form ref={formRef} onSubmit={onSubmit} className="demo-panel">
+        <GuestFields
+          value={form}
+          onChange={(next) => {
+            setForm(next)
+            if (invalidField) setInvalidField(null)
+          }}
+          invalidField={invalidField}
+        />
         {canManageGroups ? <fieldset className="mt-5 border-0 p-0">
           <legend className="mb-1 text-sm font-bold text-[#16294d]">Guest groups</legend>
           <p className="mb-3 text-sm text-[var(--sea-ink-soft)]">
@@ -267,6 +281,11 @@ function GuestFormPage() {
           <Button type="button" variant="outline" disabled={busy} onClick={() => void navigate({ to: '/dashboard/guests' })}>
             Cancel
           </Button>
+          {guest && user?.role === 'ADMIN' ? (
+            <Button type="button" variant="outline" className="ml-auto !border-[#b3402f]/40 !text-[#b3402f]" disabled={busy} onClick={() => void onDeleteGuest()}>
+              Delete guest
+            </Button>
+          ) : null}
         </div>
       </form>
     </div>
