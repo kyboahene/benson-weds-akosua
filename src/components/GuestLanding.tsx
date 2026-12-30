@@ -4,6 +4,7 @@ import { api } from '../../convex/_generated/api'
 import {
   AttendingForField,
   ContactFields,
+  GroupChoiceField,
   GroupSizeField,
   OptionalGuestFields,
   RegistrationTypeField,
@@ -42,9 +43,11 @@ function triggerDownload(url: string, name?: string | null) {
 /** The QR landing page: a welcome page that turns into the registration page. */
 export function GuestLanding({ qrToken, autoOpenForm = false }: { qrToken?: string; autoOpenForm?: boolean }) {
   const settings = useQuery(api.settings.getSettings)
+  const registrationGroups = useQuery(api.groups.listRegistrationGroups)
   const publicRegister = useMutation(api.guests.publicRegister)
   const formRef = useRef<HTMLFormElement>(null)
   const [form, setForm] = useState<GuestFormValue>(emptyGuestForm)
+  const [groupIds, setGroupIds] = useState<string[]>([])
   const [step, setStep] = useState<StepId>('type')
   const [direction, setDirection] = useState<'forward' | 'back'>('forward')
   const [leaving, setLeaving] = useState(false)
@@ -258,6 +261,7 @@ export function GuestLanding({ qrToken, autoOpenForm = false }: { qrToken?: stri
       const result = await publicRegister({
         qrToken: qrToken ?? settings.qrToken,
         ...built.payload,
+        groupIds: groupIds.filter((id) => registrationGroups?.some((group) => group._id === id)) as never[],
       })
       setSuccess(result)
       setCelebrating(true)
@@ -485,6 +489,15 @@ export function GuestLanding({ qrToken, autoOpenForm = false }: { qrToken?: stri
                         }}
                         invalid={invalidField === 'attendingFor'}
                         showLegend={false}
+                      />
+                      <GroupChoiceField
+                        groups={registrationGroups ?? []}
+                        value={groupIds}
+                        onToggle={(groupId) =>
+                          setGroupIds((current) =>
+                            current.includes(groupId) ? current.filter((id) => id !== groupId) : [...current, groupId],
+                          )
+                        }
                       />
                       <OptionalGuestFields
                         email={form.email}

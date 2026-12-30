@@ -112,6 +112,8 @@ export default defineSchema({
     programmeStorageId: v.optional(v.id('_storage')),
     programmeName: v.optional(v.string()),
     programmeDownloads: v.number(),
+    /** Last gift tag number issued (G-012 → 12). Only ever goes up, so a deleted gift's tag is never reused. */
+    lastGiftNumber: v.optional(v.number()),
   }),
 
   vendors: defineTable({
@@ -186,6 +188,8 @@ export default defineSchema({
     name: v.string(),
     description: v.optional(v.string()),
     color: v.optional(v.string()),
+    /** Staff opt-in: guests can pick this group on the public registration form. */
+    showOnRegistration: v.optional(v.boolean()),
     createdAt: v.number(),
   }),
 
@@ -216,6 +220,8 @@ export default defineSchema({
 
 
   gifts: defineTable({
+    /** Short tag written on the physical gift or envelope, e.g. "G-012". Unique, never reused. */
+    reference: v.optional(v.string()),
     donorName: v.string(),
     // Optional for gifts recorded before donor type/contact tracking was added.
     donorType: v.optional(giftDonorType),
@@ -232,7 +238,8 @@ export default defineSchema({
     receivedAt: v.number(),
   })
     .index('by_receivedAt', ['receivedAt'])
-    .index('by_guest', ['guestId']),
+    .index('by_guest', ['guestId'])
+    .index('by_reference', ['reference']),
 
   messageCampaigns: defineTable({
     title: v.string(),

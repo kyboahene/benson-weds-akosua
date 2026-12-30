@@ -1,10 +1,49 @@
 import { v } from 'convex/values'
 import { internal } from './_generated/api'
-import { mutation, query } from './_generated/server'
+import { internalMutation, mutation, query } from './_generated/server'
 import { requireAdmin, requireOrganizer } from './auth'
 import { giftCategory, giftDonorType, giftRecipient } from './schema'
 import { getSettingsDoc } from './settings'
 import { giftThankYouMessage, normalizePhoneForSms } from './sms'
+
+const REFERENCE_PATTERN = /^G-(\d+)$/
+
+function formatReference(n: number) {
+  return `G-${String(n).padStart(3, '0')}`
+}
+
+/** Next tag number: above every existing tag and above the stored counter, so deleted tags are never reused. */
+async function nextReferenceNumber(ctx: { db: any }): Promise<number> {
+  const gifts = await ctx.db.query('gifts').collect()
+  let highest = (await getSettingsDoc(ctx))?.lastGiftNumber ?? 0
+  for (const gift of gifts as Array<{ reference?: string }>) {
+    const match = gift.reference ? REFERENCE_PATTERN.exec(gift.reference) : null
+    if (match) highest = Math.max(highest, Number(match[1]))
+  }
+  return highest + 1
+}
+
+async function recordIssuedNumber(ctx: { db: any }, n: number) {
+  const settings = await getSettingsDoc(ctx)
+  if (settings) await ctx.db.patch(settings._id, { lastGiftNumber: n })
+}
+
+/** One-off: give gifts recorded before tags existed a reference, oldest first. Safe to re-run. */
+export const backfillReferences = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const gifts = await ctx.db.query('gifts').withIndex('by_receivedAt').order('asc').collect()
+    let next = await nextReferenceNumber(ctx)
+    let assigned = 0
+    for (const gift of gifts) {
+      if (gift.reference) continue
+      await ctx.db.patch(gift._id, { reference: formatReference(next++) })
+      assigned += 1
+    }
+    if (assigned > 0) await recordIssuedNumber(ctx, next - 1)
+    return { assigned }
+  },
+})
 
 export const listGifts = query({
   args: { token: v.string() },
@@ -88,7 +127,11 @@ export const createGift = mutation({
     }
     const linkedGuest = args.guestId ? await ctx.db.get(args.guestId) : null
     if (args.guestId && !linkedGuest) throw new Error('Guest not found.')
+    const number = await nextReferenceNumber(ctx)
+    const reference = formatReference(number)
+    await recordIssuedNumber(ctx, number)
     const id = await ctx.db.insert('gifts', {
+      reference,
       donorName: args.donorName.trim(),
       donorType: args.donorType,
       donorPhone: args.donorPhone?.trim() || undefined,
@@ -115,7 +158,7 @@ export const createGift = mutation({
         guestId: args.guestId,
       })
     }
-    return id
+    return { id, reference }
   },
 })
 

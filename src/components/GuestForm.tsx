@@ -350,6 +350,46 @@ export function AttendingForField({
   )
 }
 
+export function GroupChoiceField({
+  groups,
+  value,
+  onToggle,
+}: {
+  groups: { _id: string; name: string }[]
+  value: string[]
+  onToggle: (groupId: string) => void
+}) {
+  if (groups.length === 0) return null
+  return (
+    <fieldset data-field="groups" className="border-0 p-0">
+      <legend className={labelClass}>
+        Which group are you with?{' '}
+        <span className="block text-sm font-normal text-[#52627A]">Optional. Tap any that fit, or skip.</span>
+      </legend>
+      <div className="flex flex-wrap gap-2.5">
+        {groups.map((group) => {
+          const selected = value.includes(group._id)
+          return (
+            <button
+              key={group._id}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => onToggle(group._id)}
+              className={`min-h-12 cursor-pointer rounded-full border px-5 text-base font-semibold transition-[transform,background-color,border-color,color] duration-150 active:scale-[0.96] focus-visible:border-[#17263F] focus-visible:outline-none ${
+                selected
+                  ? 'border-[#17263F] bg-[#17263F] text-white'
+                  : 'border-[#C4CEDD] bg-white text-[#17263F] hover:border-[#17263F]'
+              }`}
+            >
+              {group.name}
+            </button>
+          )
+        })}
+      </div>
+    </fieldset>
+  )
+}
+
 export function OptionalGuestFields({
   email,
   relationship,

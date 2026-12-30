@@ -81,7 +81,7 @@ export { normalizePhoneForSms }
 
 /** Public QR check-in. Guests scan the poster QR, submit this, then auto-download the programme. */
 export const publicRegister = mutation({
-  args: { qrToken: v.string(), ...guestFields },
+  args: { qrToken: v.string(), ...guestFields, groupIds: v.optional(v.array(v.id('groups'))) },
   handler: async (ctx, args) => {
     const settings = await getSettingsDoc(ctx)
     if (!settings) throw new Error('Registration has not been set up yet.')
@@ -93,6 +93,12 @@ export const publicRegister = mutation({
     }
     const { attendingFor, attendingForList } = normalizeAttendingFor(args.attendingForList, args.attendingFor)
     const { registrationType, partySize } = normalizeParty(args.registrationType, args.partySize)
+    // Guests may only join groups staff opted onto the form; anything else is ignored.
+    const chosenGroupIds: Id<'groups'>[] = []
+    for (const groupId of new Set(args.groupIds ?? [])) {
+      const group = await ctx.db.get(groupId)
+      if (group?.showOnRegistration) chosenGroupIds.push(groupId)
+    }
     // Text a welcome only the first time a number registers (a repeat scan must not cost another SMS).
     const smsPhone = normalizePhoneForSms(args.phone)
     const existing = await ctx.db.query('guests').collect()
@@ -109,7 +115,7 @@ export const publicRegister = mutation({
       partySize,
       notes: args.notes?.trim() || undefined,
       source: 'QR_SCAN',
-      groupIds: [],
+      groupIds: chosenGroupIds,
       createdAt: Date.now(),
     })
 
