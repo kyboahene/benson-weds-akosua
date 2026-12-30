@@ -1,11 +1,31 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery } from 'convex/react'
 import { api } from '../../convex/_generated/api'
-import { GuestFields, emptyGuestForm, type GuestFormValue } from './GuestForm'
-import { Skeleton } from './dashboard-ui'
+import {
+  AttendingForField,
+  ContactFields,
+  GroupSizeField,
+  OptionalGuestFields,
+  RegistrationTypeField,
+  buildGuestPayload,
+  emptyGuestForm,
+  focusGuestErrorField,
+  validateGroupSize,
+  type GuestFormFieldErrorKey,
+  type GuestFormValue,
+} from './GuestForm'
 import { ArrowLeft, ArrowRight, Calendar, CheckCircle, Download, MapPoint, Sparkles } from './icons'
 import { Button } from './ui'
-import { errorMessage } from '../lib/app'
+import { convexConfigured, errorMessage, type GuestRegistrationType } from '../lib/app'
+
+type StepId = 'type' | 'groupSize' | 'contact' | 'attendingFor'
+
+const DEFAULT_WEDDING_DETAILS = {
+  groomName: 'Dr. Yaw Obeng Benson',
+  brideName: 'Dr. Akosua Nyanta Yeboah',
+  weddingDate: 'Sunday, January 10, 2027 · 2:00 PM',
+  venue: 'Labone S.D.A Church',
+}
 
 type Success = { programmeUrl: string | null; programmeName: string | null }
 
@@ -20,26 +40,40 @@ function triggerDownload(url: string, name?: string | null) {
 }
 
 /** The QR landing page: a welcome page that turns into the registration page. */
-export function GuestLanding({ qrToken }: { qrToken?: string }) {
+export function GuestLanding({ qrToken, autoOpenForm = false }: { qrToken?: string; autoOpenForm?: boolean }) {
   const settings = useQuery(api.settings.getSettings)
   const publicRegister = useMutation(api.guests.publicRegister)
   const formRef = useRef<HTMLFormElement>(null)
   const [form, setForm] = useState<GuestFormValue>(emptyGuestForm)
-  const [showForm, setShowForm] = useState(false)
+  const [step, setStep] = useState<StepId>('type')
+  const [direction, setDirection] = useState<'forward' | 'back'>('forward')
+  const [leaving, setLeaving] = useState(false)
+  const leavingRef = useRef(false)
+  const leaveTimer = useRef<number | undefined>(undefined)
+  const [groupInputVisible, setGroupInputVisible] = useState(false)
+  const [showForm, setShowForm] = useState(autoOpenForm)
   const [submitting, setSubmitting] = useState(false)
   const [celebrating, setCelebrating] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [invalidField, setInvalidField] = useState<GuestFormFieldErrorKey | null>(null)
   const [success, setSuccess] = useState<Success | null>(null)
 
-  const groom = settings?.groomName ?? ''
-  const bride = settings?.brideName ?? ''
-  const date = settings?.weddingDate ?? ''
-  const venue = settings?.venue ?? ''
+  const groom = settings?.groomName ?? DEFAULT_WEDDING_DETAILS.groomName
+  const bride = settings?.brideName ?? DEFAULT_WEDDING_DETAILS.brideName
+  const date = settings?.weddingDate ?? DEFAULT_WEDDING_DETAILS.weddingDate
+  const venue = settings?.venue ?? DEFAULT_WEDDING_DETAILS.venue
   const closed = Boolean(settings) && !settings!.registrationOpen
 
+  useEffect(() => () => window.clearTimeout(leaveTimer.current), [])
+
   useEffect(() => {
-    if (showForm) formRef.current?.querySelector('input')?.focus({ preventScroll: true })
-  }, [showForm])
+    if (!showForm) return
+    if (step === 'contact') {
+      formRef.current?.querySelector<HTMLInputElement>('#guest-full-name')?.focus({ preventScroll: true })
+    } else if (step === 'groupSize' && groupInputVisible) {
+      formRef.current?.querySelector<HTMLInputElement>('#guest-party-size')?.focus({ preventScroll: true })
+    }
+  }, [showForm, step, groupInputVisible])
 
   useEffect(() => {
     if (!success || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -108,28 +142,122 @@ export function GuestLanding({ qrToken }: { qrToken?: string }) {
   }, [success])
 
   function openForm() {
+    setStep('type')
+    setError(null)
+    setInvalidField(null)
     setShowForm(true)
   }
 
-  async function onSubmit(ev: FormEvent) {
-    ev.preventDefault()
-    const attendingFor = form.attendingFor
-    if (!attendingFor) {
-      setError('Please choose who you are here for.')
+  /** Slides the current step out (so the tap registers), then the next one in. */
+  function goToStep(nextStep: StepId, dir: 'forward' | 'back' = 'forward') {
+    setError(null)
+    setInvalidField(null)
+    // GroupSizeField remounts on each visit and decides on its own whether to show the number box.
+    if (nextStep === 'groupSize') setGroupInputVisible(false)
+    setDirection(dir)
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setStep(nextStep)
       return
     }
+    if (leavingRef.current) return
+    leavingRef.current = true
+    setLeaving(true)
+    leaveTimer.current = window.setTimeout(() => {
+      setStep(nextStep)
+      setLeaving(false)
+      leavingRef.current = false
+    }, 190)
+  }
+
+  function handleSelectType(nextType: GuestRegistrationType) {
+    setForm((current) => ({
+      ...current,
+      registrationType: nextType,
+      partySize: nextType === 'INDIVIDUAL' ? '' : current.partySize,
+    }))
+    if (nextType === 'INDIVIDUAL') {
+      setGroupInputVisible(false)
+      goToStep('contact')
+    } else {
+      goToStep('groupSize')
+    }
+  }
+
+  function handleBack() {
+    if (step === 'groupSize') {
+      goToStep('type', 'back')
+      return
+    }
+    if (step === 'contact') {
+      goToStep(form.registrationType === 'GROUP' ? 'groupSize' : 'type', 'back')
+      return
+    }
+    if (step === 'attendingFor') {
+      goToStep('contact', 'back')
+      return
+    }
+    if (!autoOpenForm) {
+      setShowForm(false)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  }
+
+  async function onStepSubmit(ev: FormEvent) {
+    ev.preventDefault()
+
+    if (step === 'type') {
+      if (!form.registrationType) {
+        setError('Please tap Just me or Group.')
+        setInvalidField('registrationType')
+        return
+      }
+      goToStep(form.registrationType === 'GROUP' ? 'groupSize' : 'contact')
+      return
+    }
+
+    if (step === 'groupSize') {
+      const sizeError = validateGroupSize(form.partySize)
+      if (sizeError) {
+        setError(sizeError)
+        setInvalidField('partySize')
+        focusGuestErrorField(formRef.current, 'partySize')
+        return
+      }
+      goToStep('contact')
+      return
+    }
+
+    if (step === 'contact') {
+      if (!form.fullName.trim() || !form.phone.trim()) {
+        setError('Please enter your name and phone number.')
+        return
+      }
+      goToStep('attendingFor')
+      return
+    }
+
+    if (!convexConfigured) {
+      setError('Registration backend is not configured yet (VITE_CONVEX_URL is missing).')
+      return
+    }
+    if (!settings) {
+      setError('Still connecting to registration — please try again in a moment.')
+      return
+    }
+    const built = buildGuestPayload(form)
+    if (built.error !== null) {
+      setError(built.error)
+      setInvalidField(built.field)
+      focusGuestErrorField(formRef.current, built.field)
+      return
+    }
+    setInvalidField(null)
     setError(null)
     setSubmitting(true)
     try {
       const result = await publicRegister({
-        qrToken: qrToken ?? settings?.qrToken ?? '',
-        fullName: form.fullName,
-        phone: form.phone,
-        email: form.email || undefined,
-        attendingFor,
-        relationship: form.relationship && form.relationship !== 'Other' ? form.relationship : undefined,
-        partySize: form.partySize,
-        notes: form.notes || undefined,
+        qrToken: qrToken ?? settings.qrToken,
+        ...built.payload,
       })
       setSuccess(result)
       setCelebrating(true)
@@ -144,22 +272,11 @@ export function GuestLanding({ qrToken }: { qrToken?: string }) {
     }
   }
 
-  if (settings === undefined && !success) {
-    return (
-      <main className="guest-experience relative isolate flex min-h-svh items-center justify-center overflow-hidden bg-[#0d2247] px-4 py-10" aria-busy="true">
-        <img src="/registration-background.jpg" alt="" aria-hidden draggable={false} onContextMenu={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()} className="pointer-events-none absolute inset-0 -z-20 h-full w-full select-none object-cover object-[50%_45%]" />
-        <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(7,23,51,.68),rgba(7,23,51,.86)_55%,#0d2247)]" />
-        <section className="w-full max-w-3xl rounded-[2rem] border border-white/10 bg-[#0d2247]/35 p-8 text-center backdrop-blur-sm sm:p-12">
-          <span className="sr-only">Loading wedding invitation</span>
-          <Skeleton className="mx-auto h-3 w-24 bg-white/15" />
-          <Skeleton className="mx-auto mt-8 h-14 w-4/5 bg-white/15 sm:h-20" />
-          <Skeleton className="mx-auto mt-5 h-4 w-2/3 bg-white/15" />
-          <Skeleton className="mx-auto mt-3 h-4 w-1/2 bg-white/15" />
-          <Skeleton className="mx-auto mt-10 h-12 w-40 rounded-full bg-white/15" />
-        </section>
-      </main>
-    )
-  }
+  const isGroup = form.registrationType === 'GROUP'
+  const totalSteps = isGroup ? 4 : 3
+  const stepNumber =
+    step === 'type' ? 1 : step === 'groupSize' ? 2 : step === 'contact' ? (isGroup ? 3 : 2) : totalSteps
+
   if (settings === null && !success) {
     return (
       <main className="guest-experience relative isolate flex min-h-svh items-center justify-center overflow-hidden bg-[#0d2247] px-4 py-10 text-center text-white">
@@ -202,7 +319,6 @@ export function GuestLanding({ qrToken }: { qrToken?: string }) {
             <Button id="guest-register" type="button" variant="gold" onClick={openForm} className="mt-9 !px-8 !py-3.5 text-base">
               Register <ArrowRight size={18} />
             </Button>
-            <p className="mt-8 text-xs text-white/60">Navy · Gold · White — dress code colours of the day</p>
           </section>
         </main>
       ) : success ? (
@@ -237,21 +353,163 @@ export function GuestLanding({ qrToken }: { qrToken?: string }) {
           </section>
         </main>
       ) : (
-        <main className="guest-screen flex min-h-svh items-center justify-center px-4 py-6 sm:py-10">
-          <section key="form" className="guest-page-enter guest-stagger w-full max-w-2xl rounded-[2rem] border border-[#e8c766]/45 bg-[#fbfaf5]/96 p-5 text-[#16294d] shadow-[0_28px_90px_rgba(4,15,36,.45)] backdrop-blur sm:p-8">
-            <button id="guest-back" type="button" onClick={() => { setShowForm(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }} className="mb-3 inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold text-[#4a5a7a] transition hover:bg-[#16294d]/5 hover:text-[#16294d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a8861a]">
-              <ArrowLeft size={16} /> Back to invitation
-            </button>
-            <h2 className="display-title mb-1 text-center text-3xl font-semibold sm:text-4xl">Tell us you&apos;re here</h2>
-            <p className="mb-6 text-center text-sm text-[#4a5a7a]">A few details, then the celebration is yours.</p>
-            <form ref={formRef} onSubmit={onSubmit}>
-              <GuestFields value={form} onChange={setForm} stagger />
-              {error ? <div className="mt-4 rounded-xl border border-[#b42318]/30 bg-[#b42318]/5 px-4 py-3 text-sm font-semibold text-[#b42318]" role="alert">{error}</div> : null}
-              <Button type="submit" variant="primary" className="mt-6 w-full !py-3.5 text-base" disabled={submitting}>
-                {submitting ? 'Registering…' : 'Register & get the programme'}
-              </Button>
+        <main className="guest-screen flex min-h-svh items-center justify-center px-3 py-5 sm:px-4 sm:py-10">
+          <section key="form" className="guest-page-enter w-full max-w-xl rounded-[1.75rem] border border-[#e8c766]/45 bg-[#fbfaf5]/96 p-5 text-[#16294d] shadow-[0_28px_90px_rgba(4,15,36,.45)] backdrop-blur sm:rounded-[2rem] sm:p-8">
+            <div className="mb-5 flex items-center justify-between gap-3">
+              {step !== 'type' || !autoOpenForm ? (
+                <button
+                  id="guest-back"
+                  type="button"
+                  onClick={handleBack}
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-3 py-2 text-base font-semibold text-[#4a5a7a] transition hover:bg-[#16294d]/5 hover:text-[#16294d]"
+                >
+                  <ArrowLeft size={17} /> {step === 'type' ? 'Invitation' : 'Back'}
+                </button>
+              ) : (
+                <span className="text-xs font-bold uppercase tracking-[0.26em] text-[#9b7715]">Yaw &amp; Akosua</span>
+              )}
+              <span className="text-sm font-semibold text-[#52627A]">
+                {step === 'type' ? 'Step 1' : `Step ${stepNumber} of ${totalSteps}`}
+              </span>
+            </div>
+
+            <div
+              className="guest-progress mb-6"
+              role="progressbar"
+              aria-valuemin={1}
+              aria-valuemax={totalSteps}
+              aria-valuenow={stepNumber}
+              aria-label="Registration progress"
+            >
+              <span style={{ width: `${(stepNumber / totalSteps) * 100}%` }} />
+            </div>
+
+            <form ref={formRef} onSubmit={onStepSubmit}>
+              <div
+                key={step}
+                data-dir={direction}
+                className={leaving ? 'guest-step-leave' : 'guest-step-enter guest-step-body'}
+              >
+                {step === 'type' ? (
+                  <div>
+                    <h2 className="display-title mb-2 text-3xl font-semibold sm:text-4xl">
+                      Are you registering alone or as a group?
+                    </h2>
+                    <p className="mb-6 text-base text-[#4a5a7a]">Tap one to continue.</p>
+                    <div className="grid gap-5">
+                      <RegistrationTypeField
+                        value={form.registrationType}
+                        onSelect={handleSelectType}
+                        invalid={invalidField === 'registrationType'}
+                        legend={null}
+                      />
+                    </div>
+                  </div>
+                ) : null}
+
+                {step === 'groupSize' ? (
+                  <div>
+                    <h2 className="display-title mb-2 text-3xl font-semibold sm:text-4xl">
+                      How many people are in your group?
+                    </h2>
+                    <p className="mb-6 text-base text-[#4a5a7a]">Include yourself in the count.</p>
+                    <div className="grid gap-5">
+                      <GroupSizeField
+                        value={form.partySize}
+                        onChange={(nextSize) => {
+                          setForm((current) => ({ ...current, partySize: nextSize }))
+                          if (invalidField) setInvalidField(null)
+                        }}
+                        onQuickSelect={(size) => {
+                          setGroupInputVisible(false)
+                          setForm((current) => ({ ...current, partySize: size }))
+                          goToStep('contact')
+                        }}
+                        onCustomSelect={() => {
+                          setGroupInputVisible(true)
+                          setError(null)
+                          setInvalidField(null)
+                        }}
+                        invalid={invalidField === 'partySize'}
+                        label={null}
+                      />
+                    </div>
+                    {groupInputVisible || (Number.isInteger(Number(form.partySize)) && Number(form.partySize) >= 6) ? (
+                      <Button type="submit" variant="primary" className="mt-6 h-13 w-full text-base">
+                        Next <ArrowRight size={18} />
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {step === 'contact' ? (
+                  <div>
+                    <h2 className="display-title mb-2 text-3xl font-semibold sm:text-4xl">
+                      What is your name and phone number?
+                    </h2>
+                    <p className="mb-6 text-base text-[#4a5a7a]">So the couple knows who came to celebrate.</p>
+                    <div className="grid gap-4">
+                      <ContactFields
+                        fullName={form.fullName}
+                        phone={form.phone}
+                        onFullNameChange={(next) => setForm((current) => ({ ...current, fullName: next }))}
+                        onPhoneChange={(next) => setForm((current) => ({ ...current, phone: next }))}
+                      />
+                    </div>
+                    <Button type="submit" variant="primary" className="mt-6 h-13 w-full text-base">
+                      Next <ArrowRight size={18} />
+                    </Button>
+                  </div>
+                ) : null}
+
+                {step === 'attendingFor' ? (
+                  <div>
+                    <h2 className="display-title mb-2 text-3xl font-semibold sm:text-4xl">
+                      Who are you here for?
+                    </h2>
+                    <p className="mb-6 text-base text-[#4a5a7a]">Tap one or more.</p>
+                    <div className="grid gap-4">
+                      <AttendingForField
+                        value={form.attendingForList}
+                        onToggle={(option) => {
+                          setForm((current) => {
+                            const exists = current.attendingForList.includes(option)
+                            return {
+                              ...current,
+                              attendingForList: exists
+                                ? current.attendingForList.filter((item) => item !== option)
+                                : [...current.attendingForList, option],
+                            }
+                          })
+                          if (invalidField) setInvalidField(null)
+                        }}
+                        invalid={invalidField === 'attendingFor'}
+                        showLegend={false}
+                      />
+                      <OptionalGuestFields
+                        email={form.email}
+                        relationship={form.relationship}
+                        notes={form.notes}
+                        onEmailChange={(next) => setForm((current) => ({ ...current, email: next }))}
+                        onRelationshipChange={(next) => setForm((current) => ({ ...current, relationship: next }))}
+                        onNotesChange={(next) => setForm((current) => ({ ...current, notes: next }))}
+                        nativeSelect
+                        compact
+                      />
+                    </div>
+                    <Button type="submit" variant="primary" className="mt-6 h-13 w-full text-base" disabled={submitting}>
+                      {submitting ? 'Registering…' : 'Register & get the programme'}
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+
+              {error ? (
+                <div className="mt-4 rounded-xl border border-[#b42318]/30 bg-[#b42318]/5 px-4 py-3 text-base font-semibold text-[#b42318]" role="alert">
+                  {error}
+                </div>
+              ) : null}
             </form>
-            <p className="mt-5 text-center text-xs text-[#4a5a7a]">Navy · Gold · White — dress code colours of the day</p>
           </section>
         </main>
       )}

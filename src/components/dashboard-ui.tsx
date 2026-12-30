@@ -110,7 +110,7 @@ export function DashboardBrandLoader() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#0d2247] text-white" role="status" aria-label="Loading dashboard">
       <span aria-hidden="true" className="display-title animate-pulse motion-reduce:animate-none text-5xl font-bold tracking-[0.08em] text-white sm:text-6xl">
-        B<span className="text-[#e8c766]">&amp;</span>Y
+        Y<span className="text-[#e8c766]">&amp;</span>A
       </span>
       <span className="sr-only">Loading your dashboard</span>
     </main>

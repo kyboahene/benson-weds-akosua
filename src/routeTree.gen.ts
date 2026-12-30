@@ -15,12 +15,10 @@ import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
 import { Route as DashboardBudgetRouteImport } from './routes/dashboard/budget'
-import { Route as DashboardCakeRouteImport } from './routes/dashboard/cake'
 import { Route as DashboardGiftFormRouteImport } from './routes/dashboard/gift-form'
 import { Route as DashboardGiftsRouteImport } from './routes/dashboard/gifts'
 import { Route as DashboardGroupsRouteImport } from './routes/dashboard/groups'
 import { Route as DashboardGuestFormRouteImport } from './routes/dashboard/guest-form'
-import { Route as DashboardGuestLogisticsRouteImport } from './routes/dashboard/guest-logistics'
 import { Route as DashboardGuestsRouteImport } from './routes/dashboard/guests'
 import { Route as DashboardMessageFormRouteImport } from './routes/dashboard/message-form'
 import { Route as DashboardMessagesRouteImport } from './routes/dashboard/messages'
@@ -60,11 +58,6 @@ const DashboardBudgetRoute = DashboardBudgetRouteImport.update({
   path: '/budget',
   getParentRoute: () => DashboardRoute,
 } as any)
-const DashboardCakeRoute = DashboardCakeRouteImport.update({
-  id: '/cake',
-  path: '/cake',
-  getParentRoute: () => DashboardRoute,
-} as any)
 const DashboardGiftFormRoute = DashboardGiftFormRouteImport.update({
   id: '/gift-form',
   path: '/gift-form',
@@ -83,11 +76,6 @@ const DashboardGroupsRoute = DashboardGroupsRouteImport.update({
 const DashboardGuestFormRoute = DashboardGuestFormRouteImport.update({
   id: '/guest-form',
   path: '/guest-form',
-  getParentRoute: () => DashboardRoute,
-} as any)
-const DashboardGuestLogisticsRoute = DashboardGuestLogisticsRouteImport.update({
-  id: '/guest-logistics',
-  path: '/guest-logistics',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardGuestsRoute = DashboardGuestsRouteImport.update({
@@ -137,12 +125,10 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRouteWithChildren
   '/login': typeof LoginRoute
   '/dashboard/budget': typeof DashboardBudgetRoute
-  '/dashboard/cake': typeof DashboardCakeRoute
   '/dashboard/gift-form': typeof DashboardGiftFormRoute
   '/dashboard/gifts': typeof DashboardGiftsRoute
   '/dashboard/groups': typeof DashboardGroupsRoute
   '/dashboard/guest-form': typeof DashboardGuestFormRoute
-  '/dashboard/guest-logistics': typeof DashboardGuestLogisticsRoute
   '/dashboard/guests': typeof DashboardGuestsRoute
   '/dashboard/message-form': typeof DashboardMessageFormRoute
   '/dashboard/messages': typeof DashboardMessagesRoute
@@ -158,12 +144,10 @@ export interface FileRoutesByTo {
   '/checkin': typeof CheckinRoute
   '/login': typeof LoginRoute
   '/dashboard/budget': typeof DashboardBudgetRoute
-  '/dashboard/cake': typeof DashboardCakeRoute
   '/dashboard/gift-form': typeof DashboardGiftFormRoute
   '/dashboard/gifts': typeof DashboardGiftsRoute
   '/dashboard/groups': typeof DashboardGroupsRoute
   '/dashboard/guest-form': typeof DashboardGuestFormRoute
-  '/dashboard/guest-logistics': typeof DashboardGuestLogisticsRoute
   '/dashboard/guests': typeof DashboardGuestsRoute
   '/dashboard/message-form': typeof DashboardMessageFormRoute
   '/dashboard/messages': typeof DashboardMessagesRoute
@@ -181,12 +165,10 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRouteWithChildren
   '/login': typeof LoginRoute
   '/dashboard/budget': typeof DashboardBudgetRoute
-  '/dashboard/cake': typeof DashboardCakeRoute
   '/dashboard/gift-form': typeof DashboardGiftFormRoute
   '/dashboard/gifts': typeof DashboardGiftsRoute
   '/dashboard/groups': typeof DashboardGroupsRoute
   '/dashboard/guest-form': typeof DashboardGuestFormRoute
-  '/dashboard/guest-logistics': typeof DashboardGuestLogisticsRoute
   '/dashboard/guests': typeof DashboardGuestsRoute
   '/dashboard/message-form': typeof DashboardMessageFormRoute
   '/dashboard/messages': typeof DashboardMessagesRoute
@@ -205,12 +187,10 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/login'
     | '/dashboard/budget'
-    | '/dashboard/cake'
     | '/dashboard/gift-form'
     | '/dashboard/gifts'
     | '/dashboard/groups'
     | '/dashboard/guest-form'
-    | '/dashboard/guest-logistics'
     | '/dashboard/guests'
     | '/dashboard/message-form'
     | '/dashboard/messages'
@@ -226,12 +206,10 @@ export interface FileRouteTypes {
     | '/checkin'
     | '/login'
     | '/dashboard/budget'
-    | '/dashboard/cake'
     | '/dashboard/gift-form'
     | '/dashboard/gifts'
     | '/dashboard/groups'
     | '/dashboard/guest-form'
-    | '/dashboard/guest-logistics'
     | '/dashboard/guests'
     | '/dashboard/message-form'
     | '/dashboard/messages'
@@ -248,12 +226,10 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/login'
     | '/dashboard/budget'
-    | '/dashboard/cake'
     | '/dashboard/gift-form'
     | '/dashboard/gifts'
     | '/dashboard/groups'
     | '/dashboard/guest-form'
-    | '/dashboard/guest-logistics'
     | '/dashboard/guests'
     | '/dashboard/message-form'
     | '/dashboard/messages'
@@ -316,13 +292,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardBudgetRouteImport
       parentRoute: typeof DashboardRoute
     }
-    '/dashboard/cake': {
-      id: '/dashboard/cake'
-      path: '/cake'
-      fullPath: '/dashboard/cake'
-      preLoaderRoute: typeof DashboardCakeRouteImport
-      parentRoute: typeof DashboardRoute
-    }
     '/dashboard/gift-form': {
       id: '/dashboard/gift-form'
       path: '/gift-form'
@@ -349,13 +318,6 @@ declare module '@tanstack/react-router' {
       path: '/guest-form'
       fullPath: '/dashboard/guest-form'
       preLoaderRoute: typeof DashboardGuestFormRouteImport
-      parentRoute: typeof DashboardRoute
-    }
-    '/dashboard/guest-logistics': {
-      id: '/dashboard/guest-logistics'
-      path: '/guest-logistics'
-      fullPath: '/dashboard/guest-logistics'
-      preLoaderRoute: typeof DashboardGuestLogisticsRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/guests': {
@@ -419,12 +381,10 @@ declare module '@tanstack/react-router' {
 
 interface DashboardRouteChildren {
   DashboardBudgetRoute: typeof DashboardBudgetRoute
-  DashboardCakeRoute: typeof DashboardCakeRoute
   DashboardGiftFormRoute: typeof DashboardGiftFormRoute
   DashboardGiftsRoute: typeof DashboardGiftsRoute
   DashboardGroupsRoute: typeof DashboardGroupsRoute
   DashboardGuestFormRoute: typeof DashboardGuestFormRoute
-  DashboardGuestLogisticsRoute: typeof DashboardGuestLogisticsRoute
   DashboardGuestsRoute: typeof DashboardGuestsRoute
   DashboardMessageFormRoute: typeof DashboardMessageFormRoute
   DashboardMessagesRoute: typeof DashboardMessagesRoute
@@ -438,12 +398,10 @@ interface DashboardRouteChildren {
 
 const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardBudgetRoute: DashboardBudgetRoute,
-  DashboardCakeRoute: DashboardCakeRoute,
   DashboardGiftFormRoute: DashboardGiftFormRoute,
   DashboardGiftsRoute: DashboardGiftsRoute,
   DashboardGroupsRoute: DashboardGroupsRoute,
   DashboardGuestFormRoute: DashboardGuestFormRoute,
-  DashboardGuestLogisticsRoute: DashboardGuestLogisticsRoute,
   DashboardGuestsRoute: DashboardGuestsRoute,
   DashboardMessageFormRoute: DashboardMessageFormRoute,
   DashboardMessagesRoute: DashboardMessagesRoute,

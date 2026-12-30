@@ -1,7 +1,10 @@
 import { v } from 'convex/values'
+import { internal } from './_generated/api'
 import { mutation, query } from './_generated/server'
 import { requireAdmin, requireOrganizer } from './auth'
 import { giftCategory, giftDonorType, giftRecipient } from './schema'
+import { getSettingsDoc } from './settings'
+import { giftThankYouMessage, normalizePhoneForSms } from './sms'
 
 export const listGifts = query({
   args: { token: v.string() },
@@ -83,7 +86,8 @@ export const createGift = mutation({
     if (args.donorType === 'ORGANIZATION' && args.guestId) {
       throw new Error('An organization gift cannot be linked to an individual guest.')
     }
-    if (args.guestId && !(await ctx.db.get(args.guestId))) throw new Error('Guest not found.')
+    const linkedGuest = args.guestId ? await ctx.db.get(args.guestId) : null
+    if (args.guestId && !linkedGuest) throw new Error('Guest not found.')
     const id = await ctx.db.insert('gifts', {
       donorName: args.donorName.trim(),
       donorType: args.donorType,
@@ -98,6 +102,19 @@ export const createGift = mutation({
       receivedByUserId: caller._id,
       receivedAt: Date.now(),
     })
+
+    // Thank the donor by SMS when we have a number (typed on the gift, else the linked guest's).
+    const donorPhone = normalizePhoneForSms(args.donorPhone?.trim() || linkedGuest?.phone || '')
+    if (donorPhone.length >= 10) {
+      const settings = await getSettingsDoc(ctx)
+      await ctx.scheduler.runAfter(0, internal.sms.sendOne, {
+        to: donorPhone,
+        content: giftThankYouMessage(args.donorName, settings),
+        purpose: 'GIFT_THANK_YOU',
+        giftId: id,
+        guestId: args.guestId,
+      })
+    }
     return id
   },
 })

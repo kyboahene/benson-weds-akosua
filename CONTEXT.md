@@ -38,7 +38,7 @@ A vendor is a supplier providing a service such as venue, catering, cake, photog
 
 ### Planning tasks
 
-A task has an owner, due date, status, priority, and optional links to a vendor, event moment, or guest logistics work. Use the same task record for checklist items across planning areas so the team does not maintain duplicate to-do lists.
+A task has an owner, due date, status, priority, and optional links to a vendor or event moment. Use the same task record for checklist items across planning areas so the team does not maintain duplicate to-do lists.
 
 ### Schedule and event moments
 
@@ -48,16 +48,8 @@ An event moment is a timed item in the wedding day run-of-show: ceremony, portra
 
 A budget line belongs to a category and has an estimate, committed amount, paid amount, due dates, and notes. Link supplier costs to their vendor record. Keep gift contributions separate from the wedding budget until the couple or planner explicitly assigns them; gift recipient and wedding expense are different concepts.
 
-### Cake and design brief
-
-Cake planning needs its own details connected to the cake vendor: servings, tier count, flavors, filling, icing or finish, reference notes, delivery time and location, setup contact, and agreed price. Store design references as files when file upload is implemented; do not bury the final requirements only in a generic notes field.
-
-### Guest logistics
-
-Guest records remain the source for attendance and contact details. Seating, meal choices, dietary needs, accessibility needs, and transport assignments should reference a guest or group rather than duplicate names and phone numbers. Invitations and RSVP state can extend the guest record when that workflow is introduced.
-
 ## Current implementation boundary
 
-Implemented planner records now include a vendor directory, assigned planning tasks, a time-ordered run-of-show, budget items with payment history, a dedicated cake brief for servings, tiers, flavor, icing, delivery, and setup, plus guest RSVP and logistics details with capacity-checked seating tables. Each management list uses shared loading and pagination patterns; tasks and schedule moments reference the same vendors and team members, and seating assignments reference the guest record while accounting for party size.
+Implemented planner records now include a vendor directory, assigned planning tasks, a time-ordered run-of-show, budget items with payment history. Each management list uses shared loading and pagination patterns; tasks and schedule moments reference the same vendors and team members.
 
 The next planner increment can add a first-class invitation lifecycle (save-the-date, invitation delivery, response timestamps, and follow-up history) on top of the existing RSVP states and targeted SMS campaigns. Future extensions can add separate event-day locations and multi-day schedules if the wedding needs more than one event date.

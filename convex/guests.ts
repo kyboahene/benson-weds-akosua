@@ -1,37 +1,83 @@
 import { v } from 'convex/values'
+import { internal } from './_generated/api'
 import { mutation, query } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
-import { requireAdmin, requireOrganizer, requireUser } from './auth'
-import { attendingFor, guestRsvpStatus, guestSource } from './schema'
+import { requireAdmin, requireUser } from './auth'
+import { attendingFor, guestRegistrationType, guestRsvpStatus, guestSource } from './schema'
+import { normalizePhoneForSms, registrationWelcomeMessage } from './sms'
 import { getSettingsDoc } from './settings'
+
+type AttendingForValue = Doc<'guests'>['attendingFor']
+type RegistrationTypeValue = 'INDIVIDUAL' | 'GROUP'
 
 const guestFields = {
   fullName: v.string(),
   phone: v.string(),
   email: v.optional(v.string()),
-  attendingFor,
+  attendingFor: v.optional(attendingFor),
+  attendingForList: v.optional(v.array(attendingFor)),
+  registrationType: v.optional(guestRegistrationType),
   relationship: v.optional(v.string()),
   partySize: v.number(),
   notes: v.optional(v.string()),
 }
 
-const guestLogisticsFields = {
+const BRIDE_SIDE = new Set<AttendingForValue>(['BRIDE', 'BRIDE_FAMILY'])
+const GROOM_SIDE = new Set<AttendingForValue>(['GROOM', 'GROOM_FAMILY'])
+
+function normalizeAttendingFor(
+  list?: AttendingForValue[],
+  single?: AttendingForValue,
+): { attendingFor: AttendingForValue; attendingForList: AttendingForValue[] } {
+  const raw = list && list.length > 0 ? list : single ? [single] : []
+  const deduped = Array.from(new Set(raw))
+  if (deduped.length === 0) {
+    throw new Error('Please choose who you are here for.')
+  }
+  const hasBride = deduped.some((item) => BRIDE_SIDE.has(item) || item === 'BOTH')
+  const hasGroom = deduped.some((item) => GROOM_SIDE.has(item) || item === 'BOTH')
+  const summary: AttendingForValue =
+    deduped.length === 1
+      ? deduped[0]
+      : hasBride && hasGroom
+        ? 'BOTH'
+        : deduped[0]
+  return { attendingFor: summary, attendingForList: deduped }
+}
+
+function normalizeParty(
+  registrationType: RegistrationTypeValue | undefined,
+  partySize: number,
+): { registrationType: RegistrationTypeValue; partySize: number } {
+  const type: RegistrationTypeValue = registrationType ?? (partySize > 1 ? 'GROUP' : 'INDIVIDUAL')
+  if (type === 'INDIVIDUAL') {
+    return { registrationType: 'INDIVIDUAL', partySize: 1 }
+  }
+  if (!Number.isFinite(partySize) || partySize < 2) {
+    throw new Error('Please enter the group size (at least 2 people).')
+  }
+  return {
+    registrationType: 'GROUP',
+    partySize: Math.min(100, Math.round(partySize)),
+  }
+}
+
+function guestSideList(guest: Pick<Doc<'guests'>, 'attendingFor' | 'attendingForList'>): AttendingForValue[] {
+  if (guest.attendingForList && guest.attendingForList.length > 0) {
+    return guest.attendingForList
+  }
+  return guest.attendingFor === 'BOTH' ? ['BRIDE', 'GROOM'] : [guest.attendingFor]
+}
+
+const guestRsvpFields = {
   rsvpStatus: v.optional(guestRsvpStatus),
-  mealPreference: v.optional(v.string()),
-  dietaryNotes: v.optional(v.string()),
-  accessibilityNeeds: v.optional(v.string()),
 }
 
 function cleanPhone(phone: string): string {
   return phone.replace(/[\s()-]/g, '')
 }
 
-export function normalizePhoneForSms(phone: string): string {
-  let p = phone.replace(/[\s()-]/g, '')
-  if (p.startsWith('+')) p = p.slice(1)
-  if (p.startsWith('0')) p = `233${p.slice(1)}`
-  return p
-}
+export { normalizePhoneForSms }
 
 /** Public QR check-in. Guests scan the poster QR, submit this, then auto-download the programme. */
 export const publicRegister = mutation({
@@ -45,19 +91,36 @@ export const publicRegister = mutation({
     if (!settings.registrationOpen) {
       throw new Error('Guest registration is currently closed.')
     }
+    const { attendingFor, attendingForList } = normalizeAttendingFor(args.attendingForList, args.attendingFor)
+    const { registrationType, partySize } = normalizeParty(args.registrationType, args.partySize)
+    // Text a welcome only the first time a number registers (a repeat scan must not cost another SMS).
+    const smsPhone = normalizePhoneForSms(args.phone)
+    const existing = await ctx.db.query('guests').collect()
+    const alreadyKnown = existing.some((g) => normalizePhoneForSms(g.phone) === smsPhone)
     const guestId = await ctx.db.insert('guests', {
       fullName: args.fullName.trim(),
       phone: cleanPhone(args.phone),
       email: args.email?.trim() || undefined,
-      attendingFor: args.attendingFor,
+      attendingFor,
+      attendingForList,
+      registrationType,
       relationship: args.relationship?.trim() || undefined,
       rsvpStatus: 'CONFIRMED',
-      partySize: Math.max(1, Math.min(20, args.partySize || 1)),
+      partySize,
       notes: args.notes?.trim() || undefined,
       source: 'QR_SCAN',
       groupIds: [],
       createdAt: Date.now(),
     })
+
+    if (!alreadyKnown && smsPhone.length >= 10) {
+      await ctx.scheduler.runAfter(0, internal.sms.sendOne, {
+        to: smsPhone,
+        content: registrationWelcomeMessage(args.fullName, settings),
+        purpose: 'REGISTRATION_WELCOME',
+        guestId,
+      })
+    }
 
     let programmeUrl: string | null = null
     let programmeName: string | null = null
@@ -86,7 +149,8 @@ export const listGuests = query({
     let guests = await ctx.db.query('guests').order('desc').collect()
     if (args.rsvpStatus) guests = guests.filter((g) => (g.rsvpStatus ?? 'PENDING') === args.rsvpStatus)
     if (args.attendingFor) {
-      guests = guests.filter((g) => g.attendingFor === args.attendingFor)
+      const target = args.attendingFor
+      guests = guests.filter((g) => g.attendingFor === target || guestSideList(g).includes(target))
     }
     if (args.source) guests = guests.filter((g) => g.source === args.source)
     if (args.groupId) {
@@ -107,20 +171,21 @@ export const listGuests = query({
 
 /** Manual registration by admin/helper (guests who cannot scan the QR). */
 export const createGuest = mutation({
-  args: { token: v.string(), ...guestFields, ...guestLogisticsFields, groupIds: v.array(v.id('groups')) },
+  args: { token: v.string(), ...guestFields, ...guestRsvpFields, groupIds: v.array(v.id('groups')) },
   handler: async (ctx, args) => {
     const caller = await requireUser(ctx, args.token)
+    const { attendingFor, attendingForList } = normalizeAttendingFor(args.attendingForList, args.attendingFor)
+    const { registrationType, partySize } = normalizeParty(args.registrationType, args.partySize)
     const guestId = await ctx.db.insert('guests', {
       fullName: args.fullName.trim(),
       phone: cleanPhone(args.phone),
       email: args.email?.trim() || undefined,
-      attendingFor: args.attendingFor,
+      attendingFor,
+      attendingForList,
+      registrationType,
       relationship: args.relationship?.trim() || undefined,
       rsvpStatus: args.rsvpStatus ?? 'PENDING',
-      mealPreference: args.mealPreference?.trim() || undefined,
-      dietaryNotes: args.dietaryNotes?.trim() || undefined,
-      accessibilityNeeds: args.accessibilityNeeds?.trim() || undefined,
-      partySize: Math.max(1, Math.min(20, args.partySize || 1)),
+      partySize,
       notes: args.notes?.trim() || undefined,
       source: 'MANUAL',
       registeredByUserId: caller._id,
@@ -136,80 +201,29 @@ export const updateGuest = mutation({
     token: v.string(),
     guestId: v.id('guests'),
     ...guestFields,
-    ...guestLogisticsFields,
+    ...guestRsvpFields,
     groupIds: v.array(v.id('groups')),
   },
   handler: async (ctx, args) => {
     const caller = await requireUser(ctx, args.token)
     const guest = await ctx.db.get(args.guestId)
     if (!guest) throw new Error('Guest not found.')
-    const nextRsvpStatus = args.rsvpStatus ?? guest.rsvpStatus ?? 'PENDING'
-    const nextPartySize = Math.max(1, Math.min(20, args.partySize || 1))
-    const seatingAssignments = await ctx.db.query('guestSeating').withIndex('by_guest', (q) => q.eq('guestId', args.guestId)).collect()
-    if (nextRsvpStatus === 'CONFIRMED' && seatingAssignments.length > 0) {
-      const currentTableId = seatingAssignments[0].tableId
-      const table = await ctx.db.get(currentTableId)
-      if (table) {
-        const tableAssignments = await ctx.db.query('guestSeating').withIndex('by_table', (q) => q.eq('tableId', currentTableId)).collect()
-        const otherGuests = await Promise.all(tableAssignments.filter((assignment) => assignment.guestId !== args.guestId).map((assignment) => ctx.db.get(assignment.guestId)))
-        const otherSeats = otherGuests.reduce((total, assignedGuest) => total + (assignedGuest?.partySize ?? 1), 0)
-        if (otherSeats + nextPartySize > table.capacity) throw new Error(`This guest’s party needs ${nextPartySize} seats, but ${table.name} cannot fit them. Move the party or increase the table capacity first.`)
-      }
-    }
+    const { attendingFor, attendingForList } = normalizeAttendingFor(args.attendingForList, args.attendingFor)
+    const { registrationType, partySize } = normalizeParty(args.registrationType, args.partySize)
     await ctx.db.patch(args.guestId, {
       fullName: args.fullName.trim(),
       phone: cleanPhone(args.phone),
       email: args.email?.trim() || undefined,
-      attendingFor: args.attendingFor,
+      attendingFor,
+      attendingForList,
+      registrationType,
       relationship: args.relationship?.trim() || undefined,
-      rsvpStatus: nextRsvpStatus,
-      mealPreference: args.mealPreference?.trim() || undefined,
-      dietaryNotes: args.dietaryNotes?.trim() || undefined,
-      accessibilityNeeds: args.accessibilityNeeds?.trim() || undefined,
-      partySize: nextPartySize,
+      // The guest form has no RSVP field, so keep whatever is stored unless a caller sends one.
+      rsvpStatus: args.rsvpStatus ?? guest.rsvpStatus ?? 'PENDING',
+      partySize,
       notes: args.notes?.trim() || undefined,
       groupIds: caller.role === 'ADMIN' || caller.role === 'ORGANIZER' ? args.groupIds : guest.groupIds,
     })
-    if (nextRsvpStatus !== 'CONFIRMED') {
-      for (const assignment of seatingAssignments) await ctx.db.delete(assignment._id)
-    }
-    return true
-  },
-})
-
-/**
- * Inline logistics update used by the Guest Logistics page: confirm/decline
- * the RSVP and edit meal, dietary, and accessibility notes without opening
- * the full guest form. Mirrors updateGuest's seating side effect: a guest
- * who is no longer CONFIRMED loses any seating assignment.
- */
-export const updateGuestLogistics = mutation({
-  args: {
-    token: v.string(),
-    guestId: v.id('guests'),
-    rsvpStatus: v.optional(guestRsvpStatus),
-    mealPreference: v.optional(v.string()),
-    dietaryNotes: v.optional(v.string()),
-    accessibilityNeeds: v.optional(v.string()),
-  },
-  handler: async (ctx, args) => {
-    await requireOrganizer(ctx, args.token)
-    const guest = await ctx.db.get(args.guestId)
-    if (!guest) throw new Error('Guest not found.')
-    const nextRsvpStatus = args.rsvpStatus ?? guest.rsvpStatus ?? 'PENDING'
-    await ctx.db.patch(args.guestId, {
-      rsvpStatus: nextRsvpStatus,
-      mealPreference: args.mealPreference?.trim() || undefined,
-      dietaryNotes: args.dietaryNotes?.trim() || undefined,
-      accessibilityNeeds: args.accessibilityNeeds?.trim() || undefined,
-    })
-    if (nextRsvpStatus !== 'CONFIRMED') {
-      const assignments = await ctx.db
-        .query('guestSeating')
-        .withIndex('by_guest', (q) => q.eq('guestId', args.guestId))
-        .collect()
-      for (const assignment of assignments) await ctx.db.delete(assignment._id)
-    }
     return true
   },
 })
@@ -226,8 +240,6 @@ export const deleteGuest = mutation({
     for (const gift of gifts) {
       if (gift.guestId === guestId) await ctx.db.patch(gift._id, { guestId: undefined })
     }
-    const assignments = await ctx.db.query('guestSeating').withIndex('by_guest', (q) => q.eq('guestId', guestId)).collect()
-    for (const assignment of assignments) await ctx.db.delete(assignment._id)
     await ctx.db.delete(guestId)
     return true
   },
@@ -243,7 +255,9 @@ export const getStats = query({
     const bySource: Record<string, number> = {}
     const byRsvp: Record<string, number> = { PENDING: 0, CONFIRMED: 0, DECLINED: 0 }
     for (const g of guests) {
-      bySide[g.attendingFor] = (bySide[g.attendingFor] ?? 0) + 1
+      for (const side of guestSideList(g)) {
+        bySide[side] = (bySide[side] ?? 0) + 1
+      }
       bySource[g.source] = (bySource[g.source] ?? 0) + 1
       const status = g.rsvpStatus ?? 'PENDING'
       byRsvp[status] = (byRsvp[status] ?? 0) + 1
@@ -256,6 +270,9 @@ export const getStats = query({
         fullName: g.fullName,
         phone: g.phone,
         attendingFor: g.attendingFor,
+        attendingForList: g.attendingForList,
+        registrationType: g.registrationType,
+        partySize: g.partySize,
         source: g.source,
         createdAt: g.createdAt,
       }))

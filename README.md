@@ -1,11 +1,11 @@
-# Benson & Yeboah Wedding — Guest Platform
+# Yaw & Akosua Wedding — Guest Platform
 
 **TanStack Start + Convex.** One wedding: Dr. Yaw Obeng Benson & Dr. Akosua Nyanta Yeboah,
 Sunday, January 10, 2027, 2:00 PM, Labone S.D.A Church. Colours: navy, gold, white.
 
 Guests scan a QR poster at the entrance, fill a short form telling us who they are here for,
 and the wedding programme PDF downloads to their phone automatically. Helpers can register
-guests who cannot scan, log gifts, and the team can text guests by group with Hubtel SMS.
+guests who cannot scan, log gifts, and the team can text guests by group with Arkesel SMS.
 
 ## Features
 
@@ -17,7 +17,7 @@ guests who cannot scan, log gifts, and the team can text guests by group with Hu
 | Guests | Search/filter by side, source, group. Manual registration form (helpers), edit, admin delete. QR scans appear instantly (Convex reactivity) |
 | Gifts | Record cash/item/other gifts, link donor to a guest, cash totals |
 | Groups | e.g. Bride's Family, VIPs, Choir & Ushers — used for SMS targeting |
-| SMS (Hubtel) | Compose to all / a group / selected guests, `{name}` personalisation, per-recipient status, campaign history. **Mock mode** (no SMS sent) until Hubtel keys are set |
+| SMS (Arkesel) | Compose to all / a group / selected guests, `{name}` personalisation, per-recipient status, campaign history. **Mock mode** (no SMS sent) until the Arkesel API key is set |
 | QR Poster | Printable poster + PNG download encoding `/checkin?e=<token>` |
 | Settings (admin) | Names/date/venue/welcome text, open/close registration, **upload programme PDF** to Convex storage, regenerate QR token |
 | Team users (admin) | Create ADMIN/HELPER accounts, deactivate accounts |
@@ -50,22 +50,22 @@ before a deployment exists. After codegen you can delete the `as any` casts mark
 - After first login: create your own admin under **Team Users**, deactivate the initial admin —
   or use `auth:changePassword` from the Console/`npx convex run`.
 
-### Hubtel SMS (optional, costs per SMS)
+### Arkesel SMS (optional, costs per SMS)
 
 Set these in the Convex environment (server-side, never in `.env.local`):
 
 ```bash
-npx convex env set HUBTEL_CLIENT_ID <id>
-npx convex env set HUBTEL_CLIENT_SECRET <secret>
-npx convex env set HUBTEL_SENDER_ID <sender-id>
-# optional endpoint override (e.g. test): 
-npx convex env set HUBTEL_API_URL https://api-t.hubtel.com/v1/messages/send
+npx convex env set ARKESEL_API_KEY <api-key>        # sms.arkesel.com → SMS API
+npx convex env set ARKESEL_SENDER_ID <sender-id>    # max 11 characters, registered with Arkesel
+# test without delivery or billing (messages show in Arkesel's SMS history only):
+npx convex env set ARKESEL_SANDBOX true
 ```
 
-Default endpoint: `https://sms-api.hubtel.com/v1/messages/send` — **verify against your
-Hubtel account/docs before go-live.** Without keys, campaigns record every recipient as
-`MOCK` and nothing is sent. Ghana numbers are normalised (`0244…`/`+233…` → `233…`).
-Campaigns are capped at 500 recipients.
+Uses `POST https://sms.arkesel.com/api/v2/sms/send`. Without a key, campaigns record every
+recipient as `MOCK` and nothing is sent. With `ARKESEL_SANDBOX=true`, Arkesel accepts the
+request but delivers nothing; those recipients are also recorded as `MOCK`. Ghana numbers are
+normalised (`0244…`/`+233…` → `233…`). Campaigns are capped at 500 recipients.
+One-off messages (gift thank-you, registration confirmation) go through `internal.sms.sendOne`.
 
 ## Wedding-day runbook
 
@@ -86,7 +86,7 @@ npm run build      # production build (client + SSR)
 ## Project layout
 
 ```
-convex/            schema, auth, guests, gifts, groups, settings, messages (Hubtel), seed
+convex/            schema, auth, guests, gifts, groups, settings, messages + sms (Arkesel), seed
 src/routes/        index (landing), checkin, login, dashboard/* (overview, guests, gifts,
                    groups, messages, qr, settings, users)
 src/lib/app.tsx    Convex client + auth context + labels
@@ -97,7 +97,7 @@ public/invitation.jpg  invitation artwork (login page side panel)
 
 ## Notes / follow-ups
 
-- SMS is one-way broadcast (no replies handling). Hubtel delivery reports are best-effort.
+- SMS is one-way broadcast (no replies handling). Arkesel delivery reports are not tracked yet.
 - The public `settings:getSettings` query exposes the QR token (needed to render posters);
   treat printed posters as the access control — regenerating the token invalidates old ones.
 - No email sending; guests get the programme via instant download (plus a "download again" button).

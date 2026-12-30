@@ -18,7 +18,7 @@ const ROLE_PATHS: Record<'ORGANIZER' | 'REGISTRAR', string[]> = {
   ORGANIZER: [
     '/dashboard', '/dashboard/guests', '/dashboard/guest-form', '/dashboard/gifts',
     '/dashboard/gift-form', '/dashboard/groups', '/dashboard/vendors', '/dashboard/planning',
-    '/dashboard/budget', '/dashboard/cake', '/dashboard/guest-logistics',
+    '/dashboard/budget',
     '/dashboard/messages', '/dashboard/message-form', '/dashboard/qr',
   ],
   REGISTRAR: [

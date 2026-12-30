@@ -110,13 +110,14 @@ export function useAuth(): AuthState {
 }
 
 export const ATTENDING_FOR_OPTIONS = [
-  { value: 'BRIDE', label: "Here for the Bride" },
-  { value: 'GROOM', label: "Here for the Groom" },
-  { value: 'BRIDE_FAMILY', label: "Bride's Family" },
-  { value: 'GROOM_FAMILY', label: "Groom's Family" },
+  { value: 'BRIDE', label: 'Akosua (Bride)' },
+  { value: 'GROOM', label: 'Yaw (Groom)' },
+  { value: 'BRIDE_FAMILY', label: "Akosua's Family" },
+  { value: 'GROOM_FAMILY', label: "Yaw's Family" },
 ] as const
 
 export type AttendingFor = 'BRIDE' | 'GROOM' | 'BOTH' | 'BRIDE_FAMILY' | 'GROOM_FAMILY' | 'FRIEND' | 'OTHER'
+export type GuestRegistrationType = 'INDIVIDUAL' | 'GROUP'
 
 const LEGACY_ATTENDING_FOR_LABELS: Partial<Record<AttendingFor, string>> = {
   BOTH: 'Here for the Couple',
@@ -128,6 +129,21 @@ export function attendingForLabel(value: string): string {
   return ATTENDING_FOR_OPTIONS.find((o) => o.value === value)?.label
     ?? LEGACY_ATTENDING_FOR_LABELS[value as AttendingFor]
     ?? value
+}
+
+export function guestAttendingForList(guest: { attendingFor: string; attendingForList?: string[] }): AttendingFor[] {
+  if (guest.attendingForList && guest.attendingForList.length > 0) {
+    return Array.from(new Set(guest.attendingForList)) as AttendingFor[]
+  }
+  if (guest.attendingFor === 'BOTH') return ['BRIDE', 'GROOM']
+  return [guest.attendingFor as AttendingFor]
+}
+
+export function attendingForLabels(guest: { attendingFor: string; attendingForList?: string[] }): string {
+  if (guest.attendingForList && guest.attendingForList.length > 0) {
+    return Array.from(new Set(guest.attendingForList)).map(attendingForLabel).join(', ')
+  }
+  return attendingForLabel(guest.attendingFor)
 }
 
 export function formatDateTime(ts: number): string {

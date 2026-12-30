@@ -4,7 +4,7 @@ import { useQuery } from 'convex/react'
 import QRCode from 'qrcode'
 import { api } from '../../../convex/_generated/api'
 import { EmptyState, Skeleton } from '../../components/dashboard-ui'
-import { Printer } from '../../components/icons'
+import { Download, Printer } from '../../components/icons'
 
 export const Route = createFileRoute('/dashboard/qr')({ component: QrPage })
 
@@ -24,53 +24,40 @@ function QrPage() {
     <div>
       <div className="no-print mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="display-title m-0 text-4xl font-semibold">QR Poster</h1>
+          <h1 className="display-title m-0 text-4xl font-semibold">Guest QR code</h1>
+          <p className="mt-2 text-sm text-slate-600">Download the code or print it on its own.</p>
         </div>
-        <div className="flex gap-2">
-          <button type="button" className="demo-button demo-button-secondary" onClick={() => window.print()}>
-            <Printer size={16} /> Print poster
+        <div className="flex flex-wrap gap-2">
+          <a
+            className={`demo-button demo-button-secondary${qrDataUrl ? '' : ' pointer-events-none opacity-50'}`}
+            href={qrDataUrl ?? undefined}
+            download="guest-registration-qr.png"
+            aria-disabled={!qrDataUrl}
+          >
+            <Download size={16} /> Download QR
+          </a>
+          <button type="button" className="demo-button demo-button-secondary" onClick={() => window.print()} disabled={!qrDataUrl}>
+            <Printer size={16} /> Print QR
           </button>
         </div>
       </div>
 
       {settings === undefined ? (
         <section className="dashboard-qr-poster mx-auto max-w-md rounded-[2rem] border-4 border-[#1e3a6e] bg-white text-center" aria-busy="true">
-          <span className="sr-only">Loading QR poster</span>
-          <Skeleton className="mx-auto h-3 w-24" />
-          <Skeleton className="mx-auto mt-6 h-24 w-64 max-w-full" />
-          <Skeleton className="mx-auto mt-4 h-4 w-40 max-w-full" />
-          <Skeleton className="mx-auto mt-2 h-4 w-32 max-w-full" />
-          <Skeleton className="mx-auto my-6 aspect-square w-64 max-w-full rounded-xl" />
-          <Skeleton className="mx-auto h-4 w-48 max-w-full" />
-          <Skeleton className="mx-auto mt-3 h-3 w-full" />
+          <span className="sr-only">Loading guest registration QR code</span>
+          <Skeleton className="qr-placeholder mx-auto aspect-square w-64 max-w-full rounded-xl" />
         </section>
       ) : settings === null ? (
         <section className="demo-panel mx-auto max-w-md">
           <EmptyState>Wedding details are not set up yet. Add them in Settings before creating a QR poster.</EmptyState>
         </section>
       ) : (
-        <section className="dashboard-qr-poster mx-auto max-w-md rounded-[2rem] border-4 border-[#1e3a6e] bg-white text-center text-[#16294d] shadow-xl">
-          <p className="island-kicker">Welcome</p>
-          <h2 className="display-title mt-2 text-3xl font-semibold leading-tight">
-            {settings.groomName}
-            <span className="block text-[#a8861a]">&amp;</span>
-            {settings.brideName}
-          </h2>
-          <p className="mt-2 text-sm">{settings.weddingDate}</p>
-          <p className="text-sm">{settings.venue}</p>
-
+        <section className="dashboard-qr-poster mx-auto max-w-md rounded-[2rem] border-4 border-[#1e3a6e] bg-white text-center text-[#16294d] shadow-xl" aria-label="Guest registration QR code">
           {qrDataUrl ? (
-            <img src={qrDataUrl} alt="QR code for guest registration" draggable={false} onContextMenu={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()} className="mx-auto my-6 w-64 max-w-full select-none" />
+            <img src={qrDataUrl} alt="QR code for guest registration" draggable={false} className="qr-print-image print-sheet mx-auto w-64 max-w-full select-none" />
           ) : (
-            <Skeleton className="mx-auto my-6 aspect-square w-64 max-w-full rounded-xl" />
+            <Skeleton className="mx-auto aspect-square w-64 max-w-full rounded-xl" />
           )}
-
-          <p className="font-bold">1. Scan this code</p>
-          <p className="text-sm">2. Fill the short form — tell us who you are here for</p>
-          <p className="mt-1 text-sm font-bold text-[#a8861a]">3. Your programme downloads instantly</p>
-
-          <p className="mt-6 break-all text-xs text-slate-500">{checkinUrl}</p>
-          <p className="mt-3 text-xs italic">“…I have found the one whom my soul loves.” — Song of Solomon 3:4</p>
         </section>
       )}
     </div>

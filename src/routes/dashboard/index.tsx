@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useQuery } from 'convex/react'
 import { api } from '../../../convex/_generated/api'
-import { attendingForLabel, formatDateTime, formatMoney, useAuth } from '../../lib/app'
+import { attendingForLabel, attendingForLabels, formatDateTime, formatMoney, useAuth } from '../../lib/app'
 import { canonicalRole } from '../../lib/permissions'
 import { DashboardOverviewSkeleton } from '../../components/dashboard-ui'
 import { Calendar, Users } from '../../components/icons'
@@ -88,7 +88,7 @@ function OverviewPage() {
                 <li key={g._id} className="demo-list-item flex flex-wrap items-center justify-between gap-2">
                   <span>
                     <strong>{g.fullName}</strong>{' '}
-                    <span className="text-[var(--sea-ink-soft)]">· {attendingForLabel(g.attendingFor)}</span>
+                    <span className="text-[var(--sea-ink-soft)]">· {attendingForLabels(g)}</span>
                   </span>
                   <span className="demo-pill">
                     {g.source === 'QR_SCAN' ? 'QR scan' : 'Manual'} · {formatDateTime(g.createdAt)}

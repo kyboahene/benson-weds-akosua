@@ -13,6 +13,8 @@ export const attendingFor = v.union(
 
 export const guestSource = v.union(v.literal('QR_SCAN'), v.literal('MANUAL'))
 
+export const guestRegistrationType = v.union(v.literal('INDIVIDUAL'), v.literal('GROUP'))
+
 export const userRole = v.union(
   v.literal('ADMIN'),
   v.literal('ORGANIZER'),
@@ -179,29 +181,6 @@ export default defineSchema({
     createdAt: v.number(),
   }).index('by_budgetItem', ['budgetItemId']).index('by_paymentDate', ['paymentDate']),
 
-  cakeBriefs: defineTable({
-    status: v.optional(vendorStatus),
-    referenceStorageId: v.optional(v.id('_storage')),
-    referenceName: v.optional(v.string()),
-    vendorId: v.optional(v.id('vendors')),
-    servings: v.number(),
-    tierCount: v.number(),
-    flavors: v.array(v.string()),
-    filling: v.optional(v.string()),
-    icingStyle: v.optional(v.string()),
-    colorPalette: v.optional(v.string()),
-    allergenNotes: v.optional(v.string()),
-    cakeMessage: v.optional(v.string()),
-    designNotes: v.optional(v.string()),
-    deliveryDate: v.optional(v.string()),
-    deliveryTime: v.optional(v.string()),
-    deliveryLocation: v.optional(v.string()),
-    setupContact: v.optional(v.string()),
-    quoteAmount: v.optional(v.number()),
-    currency: v.optional(v.string()),
-    updatedByUserId: v.id('users'),
-    updatedAt: v.number(),
-  }).index('by_updatedAt', ['updatedAt']),
 
   groups: defineTable({
     name: v.string(),
@@ -215,11 +194,10 @@ export default defineSchema({
     phone: v.string(),
     email: v.optional(v.string()),
     attendingFor,
+    attendingForList: v.optional(v.array(attendingFor)),
+    registrationType: v.optional(guestRegistrationType),
     relationship: v.optional(v.string()),
     rsvpStatus: v.optional(guestRsvpStatus),
-    mealPreference: v.optional(v.string()),
-    dietaryNotes: v.optional(v.string()),
-    accessibilityNeeds: v.optional(v.string()),
     // Retain previously saved values while the guest category fields are no longer collected.
     category: v.optional(v.string()),
     subcategory: v.optional(v.string()),
@@ -235,21 +213,7 @@ export default defineSchema({
     .index('by_rsvpStatus', ['rsvpStatus'])
     .index('by_createdAt', ['createdAt']),
 
-  seatingTables: defineTable({
-    name: v.string(),
-    capacity: v.number(),
-    location: v.optional(v.string()),
-    notes: v.optional(v.string()),
-    createdAt: v.number(),
-    updatedAt: v.number(),
-  }).index('by_createdAt', ['createdAt']),
 
-  guestSeating: defineTable({
-    guestId: v.id('guests'),
-    tableId: v.id('seatingTables'),
-    seatLabel: v.optional(v.string()),
-    assignedAt: v.number(),
-  }).index('by_guest', ['guestId']).index('by_table', ['tableId']),
 
   gifts: defineTable({
     donorName: v.string(),
@@ -298,4 +262,16 @@ export default defineSchema({
     status: recipientStatus,
     detail: v.optional(v.string()),
   }).index('by_campaign', ['campaignId']),
+
+  /** One row per automated one-off SMS (gift thank-you, registration welcome, …). */
+  smsLog: defineTable({
+    to: v.string(),
+    content: v.string(),
+    purpose: v.string(),
+    status: recipientStatus,
+    detail: v.optional(v.string()),
+    guestId: v.optional(v.id('guests')),
+    giftId: v.optional(v.id('gifts')),
+    createdAt: v.number(),
+  }).index('by_createdAt', ['createdAt']),
 })

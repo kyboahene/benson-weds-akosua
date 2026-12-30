@@ -1,9 +1,10 @@
 import { v } from 'convex/values'
 import { internal } from './_generated/api'
-import { action, env, internalMutation, internalQuery, query } from './_generated/server'
+import { action, internalMutation, internalQuery, query } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
 import { requireOrganizer } from './auth'
 import { normalizePhoneForSms } from './guests'
+import { sendViaArkesel, smsConfigured, smsSandbox, smsSenderId } from './sms'
 
 const MAX_RECIPIENTS = 500
 
@@ -141,50 +142,11 @@ export const finalizeCampaign = internalMutation({
   },
 })
 
-// ---- Hubtel -----------------------------------------------------------------
-
-async function sendViaHubtel(args: {
-  to: string
-  content: string
-  from: string
-}): Promise<{ ok: boolean; detail: string }> {
-  const clientId = env.HUBTEL_CLIENT_ID
-  const clientSecret = env.HUBTEL_CLIENT_SECRET
-  if (!clientId || !clientSecret) {
-    return { ok: false, detail: 'Hubtel env vars missing — mock mode' }
-  }
-  // Default: Hubtel SMS API. Override with HUBTEL_API_URL (or HUBTEL_SEND_URL)
-  // if your Hubtel account uses api.hubtel.com / api-t.hubtel.com (test).
-  const endpoint =
-    env.HUBTEL_API_URL ??
-    env.HUBTEL_SEND_URL ??
-    'https://sms-api.hubtel.com/v1/messages/send'
-  try {
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Basic ${btoa(`${clientId}:${clientSecret}`)}`,
-      },
-      body: JSON.stringify({
-        from: args.from,
-        to: [args.to],
-        content: args.content,
-        registeredDelivery: true,
-      }),
-    })
-    const text = await res.text()
-    return { ok: res.ok, detail: `${res.status} ${text.slice(0, 200)}` }
-  } catch (e) {
-    return { ok: false, detail: e instanceof Error ? e.message : 'network error' }
-  }
-}
-
 // ---- public API ---------------------------------------------------------------
 
 /** Send a campaign. Recipients: ALL guests, one GROUP, an RSVP segment, or SELECTED guest ids.
  *  Uses `{name}` in the body for per-guest personalisation.
- *  Without HUBTEL_CLIENT_ID/SECRET set in Convex env, records are MOCK (no SMS leaves the system). */
+ *  Without ARKESEL_API_KEY set in Convex env, records are MOCK (no SMS leaves the system). */
 export const sendCampaign = action({
   args: {
     token: v.string(),
@@ -208,8 +170,8 @@ export const sendCampaign = action({
     })
     if (recipients.length === 0) throw new Error('No recipients with a phone number.')
 
-    const from = env.HUBTEL_SENDER_ID ?? 'Wedding'
-    const hasHubtel = Boolean(env.HUBTEL_CLIENT_ID && env.HUBTEL_CLIENT_SECRET)
+    const from = smsSenderId()
+    const live = smsConfigured()
 
     const campaignId = await ctx.runMutation(internal.messages.createCampaign, {
       title: args.title,
@@ -228,21 +190,24 @@ export const sendCampaign = action({
     for (const row of rows) {
       const content = args.body.replaceAll('{name}', row.fullName)
       const to = normalizePhoneForSms(row.phone)
-      if (!hasHubtel) {
+      if (!live) {
         mock += 1
         await ctx.runMutation(internal.messages.finalizeRecipient, {
           recipientId: row.id,
           status: 'MOCK',
-          detail: 'Mock SMS — set HUBTEL_CLIENT_ID/SECRET/SENDER_ID in Convex env to send for real.',
+          detail: 'Mock SMS — set ARKESEL_API_KEY (and ARKESEL_SENDER_ID) in Convex env to send for real.',
         })
         continue
       }
-      const result = await sendViaHubtel({ to, content, from })
-      if (result.ok) sent += 1
+      const result = await sendViaArkesel({ to, content, from })
+      // Sandbox responses are accepted by Arkesel but never delivered, so count them as mock.
+      const status = !result.ok ? 'FAILED' : result.sandbox ? 'MOCK' : 'SENT'
+      if (status === 'SENT') sent += 1
+      else if (status === 'MOCK') mock += 1
       else failed += 1
       await ctx.runMutation(internal.messages.finalizeRecipient, {
         recipientId: row.id,
-        status: result.ok ? 'SENT' : 'FAILED',
+        status,
         detail: result.detail,
       })
     }
@@ -252,7 +217,7 @@ export const sendCampaign = action({
       mockCount: mock,
       failedCount: failed,
     })
-    return { campaignId, recipientCount: rows.length, sentCount: sent, mockCount: mock, failedCount: failed, mockMode: !hasHubtel }
+    return { campaignId, recipientCount: rows.length, sentCount: sent, mockCount: mock, failedCount: failed, mockMode: !live || smsSandbox() }
   },
 })
 

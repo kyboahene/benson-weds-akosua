@@ -61,7 +61,7 @@ function MessageFormPage() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     if (!token) return
-    if (!window.confirm(`Send this SMS to ${recipientCount} guest(s)?\n\nIt will only really send if Hubtel keys are configured in Convex; otherwise it is recorded as a mock.`)) return
+    if (!window.confirm(`Send this SMS to ${recipientCount} guest(s)?\n\nIt will only really send if the Arkesel API key is configured in Convex (and sandbox mode is off); otherwise it is recorded as a mock.`)) return
 
     setBusy(true)
     setError(null)

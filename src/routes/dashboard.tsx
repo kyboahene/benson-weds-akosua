@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, Outlet, createFileRoute, useRouterState } from '@tanstack/react-router'
 import { useAuth } from '../lib/app'
 import { canAccessDashboardPath, roleLabel } from '../lib/permissions'
 import { DashboardBrandLoader } from '../components/dashboard-ui'
-import { Cake, Calendar, ChevronDown, Gift, Home, Logout, MapPoint, Messages, QrCode, Settings, Tag, UserPlus, Users, Vendors, Wallet } from '../components/icons'
+import { Calendar, ChevronDown, Gift, Home, Logout, Messages, More, QrCode, Settings, Tag, UserPlus, Users, Vendors, Wallet } from '../components/icons'
 import { Button, Modal } from '../components/ui'
 
 export const Route = createFileRoute('/dashboard')({ component: DashboardLayout })
@@ -12,15 +12,13 @@ const NAV_GROUPS = [
   { label: '', items: [{ to: '/dashboard', label: 'Overview', icon: Home, exact: true }] },
   { label: 'Guests', items: [
     { to: '/dashboard/guests', label: 'Guest list', icon: Users },
-    { to: '/dashboard/guest-logistics', label: 'Guest seating', icon: MapPoint },
     { to: '/dashboard/groups', label: 'Groups', icon: Tag },
     { to: '/dashboard/gifts', label: 'Gifts', icon: Gift },
     { to: '/dashboard/messages', label: 'SMS messages', icon: Messages },
-    { to: '/dashboard/qr', label: 'QR poster', icon: QrCode },
+    { to: '/dashboard/qr', label: 'Guest QR code', icon: QrCode },
   ] },
   { label: 'Wedding plans', items: [
     { to: '/dashboard/planning', label: 'Tasks & schedule', icon: Calendar },
-    { to: '/dashboard/cake', label: 'Cake brief', icon: Cake },
     { to: '/dashboard/vendors', label: 'Vendors', icon: Vendors },
     { to: '/dashboard/budget', label: 'Budget', icon: Wallet },
   ] },
@@ -30,10 +28,21 @@ const NAV_GROUPS = [
   ] },
 ] as const
 
+const PHONE_LINKS = [
+  { to: '/dashboard', label: 'Home', icon: Home },
+  { to: '/dashboard/guests', label: 'Guests', icon: Users },
+  { to: '/dashboard/planning', label: 'Plan', icon: Calendar },
+] as const
+
+const EDITOR_PARENT: Record<string, string> = {
+  '/dashboard/guest-form': '/dashboard/guests',
+  '/dashboard/gift-form': '/dashboard/gifts',
+  '/dashboard/message-form': '/dashboard/messages',
+}
+
 function DashboardLayout() {
   const { token, user, ready, logout } = useAuth()
   const [mobileNav, setMobileNav] = useState(false)
-  const menuTrigger = useRef<HTMLButtonElement>(null)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const pathname = useRouterState({ select: (state) => state.location.pathname })
 
@@ -61,7 +70,9 @@ function DashboardLayout() {
     label,
     items: [...items].filter((item) => canAccessDashboardPath(user.role, item.to)),
   })).filter((group) => group.items.length > 0)
-  const activePage = groups.flatMap((group) => group.items).find((item) => item.to === pathname)
+  const currentPage = EDITOR_PARENT[pathname] ?? pathname.replace(/\/$/, '')
+  const activePage = groups.flatMap((group) => group.items).find((item) => item.to === currentPage)
+  const phoneLinks = PHONE_LINKS.filter(({ to }) => canAccessDashboardPath(user.role, to))
 
   const navigation = () => groups.map(({ label, items }) => (
     <div className="dashboard-nav-group" key={label}>
@@ -85,8 +96,8 @@ function DashboardLayout() {
       <a className="dashboard-skip no-print" href="#dashboard-content">Skip to content</a>
       <aside className="wedding-sidebar no-print sticky top-0 hidden h-dvh w-56 shrink-0 flex-col text-white lg:flex">
         <div className="dashboard-brand">
-          <span aria-hidden="true">B&amp;Y</span>
-          <p>Benson &amp; Yeboah</p>
+          <span aria-hidden="true">Y&amp;A</span>
+          <p>Yaw &amp; Akosua</p>
         </div>
         <nav aria-label="Dashboard" className="dashboard-nav">{navigation()}</nav>
 
@@ -111,24 +122,48 @@ function DashboardLayout() {
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="wedding-mobile-header no-print sticky top-0 z-20 text-white lg:hidden" onKeyDown={(event) => {
-          if (event.key !== 'Escape' || !mobileNav) return
-          setMobileNav(false)
-          menuTrigger.current?.focus()
-        }}>
+        <header className="wedding-mobile-header no-print sticky top-0 z-20 hidden text-white sm:block lg:hidden">
           <div className="dashboard-mobile-bar">
-            <button ref={menuTrigger} type="button" className="dashboard-mobile-trigger" aria-label={`Dashboard menu, ${activePage?.label ?? 'current page'}`} aria-expanded={mobileNav} aria-controls="mobile-dashboard-nav" onClick={() => setMobileNav((open) => !open)}>
+            <button type="button" className="dashboard-mobile-trigger" aria-label={`Dashboard menu, ${activePage?.label ?? 'current page'}`} aria-expanded={mobileNav} aria-haspopup="dialog" onClick={() => setMobileNav(true)}>
               <span>{activePage?.label ?? 'Dashboard'}</span><ChevronDown size={17} aria-hidden="true" />
             </button>
-            <button type="button" aria-label="Log out" className="dashboard-mobile-trigger" onClick={() => { setMobileNav(false); setShowLogoutConfirm(true) }}><Logout size={18} /></button>
+            <button type="button" aria-label="Log out" className="dashboard-mobile-trigger" onClick={() => setShowLogoutConfirm(true)}><Logout size={18} /></button>
           </div>
-          <nav id="mobile-dashboard-nav" aria-label="Dashboard" className="dashboard-mobile-nav" hidden={!mobileNav}>{navigation()}</nav>
         </header>
 
         <main id="dashboard-content" tabIndex={-1} className="dashboard-content">
           <Outlet />
         </main>
       </div>
+
+      <nav aria-label="Dashboard shortcuts" className="dashboard-phone-nav no-print">
+        {phoneLinks.map(({ to, label, icon: Icon }) => (
+          <Link
+            key={to}
+            to={to}
+            activeOptions={{ exact: true }}
+            aria-current={currentPage === to ? 'page' : undefined}
+            data-current={currentPage === to}
+          >
+            <Icon size={21} aria-hidden="true" />
+            <span>{label}</span>
+          </Link>
+        ))}
+        <button type="button" aria-label="More dashboard pages" aria-expanded={mobileNav} aria-haspopup="dialog" data-current={!phoneLinks.some(({ to }) => to === currentPage)} onClick={() => setMobileNav(true)}>
+          <More size={21} aria-hidden="true" />
+          <span>More</span>
+        </button>
+      </nav>
+
+      <Modal open={mobileNav} title="Dashboard menu" onClose={() => setMobileNav(false)}>
+        <nav className="dashboard-menu-links" aria-label="All dashboard pages">{navigation()}</nav>
+        <div className="dashboard-menu-footer">
+          <span><strong>{user.name}</strong><small>{roleLabel(user.role)}</small></span>
+          <Button type="button" variant="outline" onClick={() => { setMobileNav(false); setShowLogoutConfirm(true) }}>
+            <Logout size={17} aria-hidden="true" /> Log out
+          </Button>
+        </div>
+      </Modal>
 
       <Modal
         open={showLogoutConfirm}

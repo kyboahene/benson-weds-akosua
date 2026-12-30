@@ -36,7 +36,7 @@ function LoginPage() {
         <div className="absolute bottom-10 left-10 right-10 text-white">
           <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-[#e8c766]">10 · 01 · 2027</p>
           <p className="display-title mt-2 text-3xl font-semibold leading-snug">
-            Benson &amp; Yeboah Wedding
+            Yaw &amp; Akosua Wedding
           </p>
         </div>
       </div>
