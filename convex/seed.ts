@@ -27,12 +27,15 @@ export const seed = action({
     })
 
     let adminCreated = false
-    if (!hasUser) {
+    // First admin comes from Convex env vars so no credentials live in the repo.
+    const adminEmail = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase()
+    const adminPassword = process.env.SEED_ADMIN_PASSWORD
+    if (!hasUser && adminEmail && adminPassword && adminPassword.length >= 8) {
       const salt = randomHex(16)
-      const passwordHash = await hashPassword('Admin1234', salt)
+      const passwordHash = await hashPassword(adminPassword, salt)
       await ctx.runMutation(internal.auth.insertUser, {
         name: 'Wedding Admin',
-        email: 'admin@wedding.local',
+        email: adminEmail,
         passwordHash,
         salt,
         role: 'ADMIN',

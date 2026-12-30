@@ -58,12 +58,12 @@ hand-written stubs (types in `.d.ts`, runtime in `api.js`) so the app typechecks
 before a deployment exists. After codegen you can delete the `as any` casts marked
 "stub-phase" in `src/routes/dashboard/*`.
 
-### First-run admin login (change immediately)
+### First admin login
 
-- Email: `admin@wedding.local` · Password: `Admin1234`
-- The seed initializes wedding settings and creates an admin if there are no users.
-- After first login: create your own admin under **Team Users**, deactivate the initial admin —
-  or use `auth:changePassword` from the Console/`npx convex run`.
+- Set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` (min 8 characters) in the Convex environment,
+  then run the seed. It creates that admin only if there are no users yet.
+- Remove both variables afterwards. Add more people under **Team Users**, or change a password
+  with `auth:changePassword` from the Console/`npx convex run`.
 
 ### Arkesel SMS (optional, costs per SMS)
 
