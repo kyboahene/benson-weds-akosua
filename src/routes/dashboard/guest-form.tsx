@@ -34,6 +34,7 @@ type GuestRecord = {
   partySize: number
   notes?: string
   groupIds: string[]
+  canEdit?: boolean
 }
 
 function GuestFormPage() {
@@ -53,6 +54,7 @@ function GuestFormPage() {
   const createGuest = useMutation(api.guests.createGuest)
   const updateGuest = useMutation(api.guests.updateGuest)
   const linkGiftToGuest = useMutation(api.gifts.linkGiftToGuest)
+  const deleteGuest = useMutation(api.guests.deleteGuest)
 
   const formRef = useRef<HTMLFormElement>(null)
   const [form, setForm] = useState<GuestFormValue>(emptyGuestForm)
@@ -136,12 +138,32 @@ function GuestFormPage() {
     }
   }
 
+  async function onDeleteGuest() {
+    if (!token || !guest || !window.confirm(`Delete ${guest.fullName}? Gifts they gave stay on record (unlinked).`)) return
+    try {
+      await deleteGuest({ token, guestId: guest._id as never })
+      await navigate({ to: '/dashboard/guests' })
+    } catch (cause) {
+      setError(errorMessage(cause))
+    }
+  }
+
   if (guestId && !guests) return <FormSkeleton fields={8} />
   if (guestId && guests && !guest) {
     return (
       <div className="demo-panel">
         <h1 className="display-title m-0 text-3xl font-semibold">Guest not found</h1>
         <p className="text-[var(--sea-ink-soft)]">This guest may have been removed from the list.</p>
+        <Link to="/dashboard/guests" className="demo-button no-underline">Back to guests</Link>
+      </div>
+    )
+  }
+
+  if (guest && guest.canEdit === false) {
+    return (
+      <div className="demo-panel">
+        <h1 className="display-title m-0 text-3xl font-semibold">You can’t edit this guest</h1>
+        <p className="text-[var(--sea-ink-soft)]">You can edit guests you registered yourself. Everyone else is view-only.</p>
         <Link to="/dashboard/guests" className="demo-button no-underline">Back to guests</Link>
       </div>
     )
@@ -259,6 +281,11 @@ function GuestFormPage() {
           <Button type="button" variant="outline" disabled={busy} onClick={() => void navigate({ to: '/dashboard/guests' })}>
             Cancel
           </Button>
+          {guest && user?.role === 'ADMIN' ? (
+            <Button type="button" variant="outline" className="ml-auto !border-[#b3402f]/40 !text-[#b3402f]" disabled={busy} onClick={() => void onDeleteGuest()}>
+              Delete guest
+            </Button>
+          ) : null}
         </div>
       </form>
     </div>

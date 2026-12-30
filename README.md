@@ -20,11 +20,26 @@ guests who cannot scan, log gifts, and the team can text guests by group with Ar
 | SMS (Arkesel) | Compose to all / a group / selected guests, `{name}` personalisation, per-recipient status, campaign history. **Mock mode** (no SMS sent) until the Arkesel API key is set |
 | QR Poster | Printable poster + PNG download encoding `/checkin?e=<token>` |
 | Settings (admin) | Names/date/venue/welcome text, open/close registration, **upload programme PDF** to Convex storage, regenerate QR token |
-| Team users (admin) | Create ADMIN/HELPER accounts, deactivate accounts |
+| Team users (admin) | Create admin, organizer and registrar accounts, reset PINs, deactivate accounts |
 
-Roles: **ADMIN** (settings, programme, users, deletes) and **HELPER** (registrars: manual
-guest registration, gifts, viewing). Every protected Convex function re-validates the session
-token server-side. Passwords are salted SHA-256 hashed in Convex actions; sessions last 7 days.
+Roles and what each can open:
+
+| | Registrar | Organizer | Admin |
+|---|---|---|---|
+| Overview, Guest list, QR code | yes | yes | yes |
+| Gifts | record; edit only their own | yes | yes |
+| Groups, Vendors, Tasks | no | yes | yes |
+| SMS messages, Budget | no | no | yes |
+| Settings, Team users | no | no | yes |
+| Delete anything | no | no | yes |
+
+Registrars edit only the guests and gifts they added. Menus hide whatever a role cannot open, and
+every Convex function re-checks the session token and role server-side.
+
+Sign-in: **admins** use email + password (min. 8 characters). **Registrars and organizers** use their
+phone number + a 6-digit PIN, generated when the account is made and texted to them (also shown once
+to the admin). Five wrong tries lock the account for 15 minutes; an admin can issue a new PIN, which
+unlocks it. Credentials are hashed with PBKDF2; sessions last 7 days.
 
 ## Setup (one time)
 

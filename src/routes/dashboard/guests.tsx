@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery } from 'convex/react'
 import { api } from '../../../convex/_generated/api'
-import { Pagination, TableSkeleton, usePageSlice, ResponsiveTable, TableCell } from '../../components/dashboard-ui'
-import { ChevronDown, Delete, Download, Edit, UserPlus } from '../../components/icons'
+import { Pagination, PhoneListSkeleton, TableSkeleton, usePageSlice, ResponsiveTable, TableCell } from '../../components/dashboard-ui'
+import { ChevronDown, ChevronRight, Delete, Download, Edit, UserPlus } from '../../components/icons'
 import { Button, Input, Select } from '../../components/ui'
 
 import {
@@ -15,6 +15,14 @@ import {
   type AttendingFor,
 } from '../../lib/app'
 import { downloadCsv } from '../../lib/csv'
+
+const RSVP_LABEL = { CONFIRMED: 'Confirmed', DECLINED: 'Declined', PENDING: 'Awaiting' } as const
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  return ((parts[0][0] ?? '') + (parts.length > 1 ? (parts[parts.length - 1][0] ?? '') : '')).toUpperCase()
+}
 
 export const Route = createFileRoute('/dashboard/guests')({ component: GuestsPage })
 
@@ -33,11 +41,15 @@ type GuestRow = {
   source: string
   groupIds: string[]
   createdAt: number
+  canEdit: boolean
 }
 
 function GuestsPage() {
   const { token, user } = useAuth()
   const isAdmin = user?.role === 'ADMIN'
+  // Registrars work the welcome desk: no groups, no exports.
+  const isRegistrar = user?.role === 'REGISTRAR'
+  const guestHeaders = isRegistrar ? ['Guest', 'Here for', 'RSVP', 'Source', 'Registered', ''] : ['Guest', 'Here for', 'RSVP', 'Source', 'Groups', 'Registered', '']
 
   const [search, setSearch] = useState('')
   const [showFilters, setShowFilters] = useState(false)
@@ -47,7 +59,7 @@ function GuestsPage() {
   const [rsvpFilter, setRsvpFilter] = useState<string>('ALL')
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const groups = useQuery(api.groups.listGroups, token ? { token } : 'skip') as any
+  const groups = useQuery(api.groups.listGroups, token && !isRegistrar ? { token } : 'skip') as any
   const guests = useQuery(
     api.guests.listGuests,
     token
@@ -111,23 +123,25 @@ function GuestsPage() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-4 sm:mb-6">
         <div>
-          <h1 className="display-title mb-1 text-4xl font-semibold">Guests</h1>
+          <h1 className="display-title mb-1 text-3xl font-semibold sm:text-4xl">Guests</h1>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={onExportCsv} disabled={!guests || guestRows.length === 0}>
-            <Download size={18} /> Export CSV
-          </Button>
-          <Link to="/dashboard/guest-form" search={{ guestId: undefined }} className="demo-button no-underline hover:no-underline">
-            <UserPlus size={18} /> Add guest
+          {!isRegistrar ? (
+            <Button type="button" variant="outline" className="phone-hide" onClick={onExportCsv} disabled={!guests || guestRows.length === 0}>
+              <Download size={18} /> Export CSV
+            </Button>
+          ) : null}
+          <Link to="/dashboard/guest-form" search={{ guestId: undefined }} className="demo-button phone-fab no-underline hover:no-underline">
+            <UserPlus size={18} /> <span className="phone-fab-label">Add guest</span>
           </Link>
         </div>
       </div>
 
       {error ? <div className="demo-alert demo-alert-danger mb-4">{error}</div> : null}
 
-      <section className="demo-panel">
+      <section className="demo-panel phone-flush">
         <div className="guest-filters mb-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <Input
             type="search"
@@ -166,7 +180,7 @@ function GuestsPage() {
                 { value: 'MANUAL', label: 'Manual only' },
               ]}
             />
-            <Select
+            {!isRegistrar ? <Select
               label="Filter by group"
               value={groupFilter}
               onChange={setGroupFilter}
@@ -174,7 +188,7 @@ function GuestsPage() {
                 { value: 'ALL', label: 'All groups' },
                 ...(groups ?? []).map((g: any) => ({ value: g._id, label: g.name })),
               ]}
-            />
+            /> : null}
             <Select
               label="Filter by RSVP"
               value={rsvpFilter}
@@ -190,11 +204,42 @@ function GuestsPage() {
         </div>
 
         {!guests ? (
-          <TableSkeleton headers={['Guest', 'Here for', 'RSVP', 'Source', 'Groups', 'Registered', '']} rows={8} />
+          <>
+            <PhoneListSkeleton />
+            <div className="hidden sm:block"><TableSkeleton headers={guestHeaders} rows={8} /></div>
+          </>
         ) : guests.length === 0 ? (
           <p className="text-[var(--sea-ink-soft)]">No guests match. New QR scans appear here instantly.</p>
         ) : (
-          <ResponsiveTable label="Guest list" headers={['Guest', 'Here for', 'RSVP', 'Source', 'Groups', 'Registered', '']}>
+          <>
+          <ul className="phone-list sm:hidden" aria-label="Guest list">
+            {pageGuests.map((g) => {
+              const status = (g.rsvpStatus ?? 'PENDING') as keyof typeof RSVP_LABEL
+              const side = attendingForLabels(g)
+              const body = (
+                <>
+                  <span className="phone-avatar" aria-hidden="true">{initials(g.fullName)}</span>
+                  <span className="phone-row-main">
+                    <strong className="phone-row-title">{g.fullName}</strong>
+                    <span className="phone-row-sub">{g.phone}{g.partySize > 1 ? ` · party of ${g.partySize}` : ''}</span>
+                    <span className="phone-row-meta"><i className="phone-dot" data-status={status} aria-hidden="true" />{RSVP_LABEL[status]}{side ? ` · ${side}` : ''}</span>
+                  </span>
+                </>
+              )
+              return (
+                <li key={g._id} className="phone-row">
+                  {g.canEdit ? (
+                    <Link to="/dashboard/guest-form" search={{ guestId: g._id }} aria-label={`Edit ${g.fullName}`} className="phone-row-link">{body}</Link>
+                  ) : (
+                    <div className="phone-row-link">{body}</div>
+                  )}
+                  {g.canEdit ? <ChevronRight size={18} className="phone-chevron" aria-hidden="true" /> : null}
+                </li>
+              )
+            })}
+          </ul>
+          <div className="hidden sm:block">
+          <ResponsiveTable label="Guest list" headers={guestHeaders}>
             {pageGuests.map((g) => {
               const guestGroups = g.groupIds.map((id) => groupName.get(id)).filter(Boolean).join(', ')
               const guestSide = attendingForLabels(g)
@@ -214,7 +259,7 @@ function GuestsPage() {
                       <dl>
                         <div><dt>Here for</dt><dd>{guestSide}</dd></div>
                         {g.relationship ? <div><dt>Relationship</dt><dd>{g.relationship}</dd></div> : null}
-                        {guestGroups ? <div><dt>Groups</dt><dd>{guestGroups}</dd></div> : null}
+                        {!isRegistrar && guestGroups ? <div><dt>Groups</dt><dd>{guestGroups}</dd></div> : null}
                         <div><dt>Registration</dt><dd>{registrationSource} · {registrationDate}</dd></div>
                       </dl>
                     </details>
@@ -222,12 +267,14 @@ function GuestsPage() {
                   <TableCell label="Here for" className="guest-record-extra">{guestSide}</TableCell>
                   <TableCell label="RSVP"><span className="demo-pill">{g.rsvpStatus === 'CONFIRMED' ? 'Confirmed' : g.rsvpStatus === 'DECLINED' ? 'Declined' : 'Awaiting'}</span></TableCell>
                   <TableCell label="Source" className="guest-record-extra"><span className="demo-pill">{registrationSource}</span></TableCell>
-                  <TableCell label="Groups" className="guest-record-extra text-sm">{guestGroups || '—'}</TableCell>
+                  {!isRegistrar ? <TableCell label="Groups" className="guest-record-extra text-sm">{guestGroups || '—'}</TableCell> : null}
                   <TableCell label="Registered" className="guest-record-extra whitespace-nowrap text-sm">{registrationDate}</TableCell>
                   <TableCell className="whitespace-nowrap">
-                    <Link to="/dashboard/guest-form" search={{ guestId: g._id }} aria-label={`Edit ${g.fullName}`} title="Edit" className="icon-action">
-                      <Edit size={20} />
-                    </Link>
+                    {g.canEdit ? (
+                      <Link to="/dashboard/guest-form" search={{ guestId: g._id }} aria-label={`Edit ${g.fullName}`} title="Edit" className="icon-action">
+                        <Edit size={20} />
+                      </Link>
+                    ) : null}
                     {isAdmin ? (
                       <button type="button" className="icon-action icon-action-danger" aria-label={`Delete ${g.fullName}`} title="Delete" onClick={() => void onDelete(g)}>
                         <Delete size={20} />
@@ -238,6 +285,8 @@ function GuestsPage() {
               )
             })}
           </ResponsiveTable>
+          </div>
+          </>
         )}
         {guests && guests.length > 0 ? <Pagination page={page} pageCount={pageCount} total={total} pageSize={pageSize} onPageChange={setPage} /> : null}
       </section>

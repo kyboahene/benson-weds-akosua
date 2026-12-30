@@ -1,12 +1,12 @@
 import { v } from 'convex/values'
 import { mutation, query } from './_generated/server'
-import { requireAdmin, requireOrganizer } from './auth'
+import { requireAdmin } from './auth'
 import { budgetCategory } from './schema'
 
 export const listBudgetItems = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
-    await requireOrganizer(ctx, token)
+    await requireAdmin(ctx, token)
     const items = await ctx.db.query('budgetItems').withIndex('by_createdAt').order('desc').collect()
     return await Promise.all(items.map(async (item) => {
       const [payments, vendor] = await Promise.all([
@@ -30,7 +30,7 @@ export const createBudgetItem = mutation({
     notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const user = await requireOrganizer(ctx, args.token)
+    const user = await requireAdmin(ctx, args.token)
     if (args.estimatedAmount < 0) throw new Error('Estimated amount cannot be negative.')
     const now = Date.now()
     return await ctx.db.insert('budgetItems', {
@@ -49,7 +49,7 @@ export const updateBudgetItem = mutation({
     notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await requireOrganizer(ctx, args.token)
+    await requireAdmin(ctx, args.token)
     if (args.estimatedAmount < 0) throw new Error('Estimated amount cannot be negative.')
     await ctx.db.patch(args.itemId, {
       name: args.name.trim(), category: args.category, estimatedAmount: args.estimatedAmount,
@@ -77,7 +77,7 @@ export const recordPayment = mutation({
     method: v.optional(v.string()), reference: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const user = await requireOrganizer(ctx, args.token)
+    const user = await requireAdmin(ctx, args.token)
     const item = await ctx.db.get(args.itemId)
     if (!item) throw new Error('Budget item no longer exists.')
     if (args.amount <= 0) throw new Error('Payment amount must be greater than zero.')

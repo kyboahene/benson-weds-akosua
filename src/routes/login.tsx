@@ -8,8 +8,9 @@ export const Route = createFileRoute('/login')({ component: LoginPage })
 function LoginPage() {
   const { login } = useAuth()
   const navigate = useNavigate()
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
+  const [mode, setMode] = useState<'PIN' | 'ADMIN'>('PIN')
+  const [identifier, setIdentifier] = useState('')
+  const [secret, setSecret] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -18,7 +19,7 @@ function LoginPage() {
     setError(null)
     setBusy(true)
     try {
-      await login(email.trim(), password)
+      await login(identifier.trim(), secret)
       await navigate({ to: '/dashboard' })
     } catch (err) {
       setError(errorMessage(err))
@@ -49,27 +50,63 @@ function LoginPage() {
           </h1>
 
           <div className="rounded-3xl border border-[#16294d]/10 bg-white p-6 sm:p-8">
-            <div className="mb-5">
-              <FieldLabel>Email</FieldLabel>
-              <Input
-                type="email"
-                required
-                value={email}
-                onChange={(ev) => setEmail(ev.target.value)}
-                placeholder="admin@wedding.local"
-                autoComplete="username"
-              />
-            </div>
-            <div className="mb-5">
-              <FieldLabel>Password</FieldLabel>
-              <Input
-                type="password"
-                required
-                value={password}
-                onChange={(ev) => setPassword(ev.target.value)}
-                autoComplete="current-password"
-              />
-            </div>
+            {mode === 'PIN' ? (
+              <>
+                <div className="mb-5">
+                  <FieldLabel htmlFor="login-phone">Phone number</FieldLabel>
+                  <Input
+                    id="login-phone"
+                    type="tel"
+                    inputMode="tel"
+                    required
+                    value={identifier}
+                    onChange={(ev) => setIdentifier(ev.target.value)}
+                    placeholder="0244 000 000"
+                    autoComplete="tel"
+                  />
+                </div>
+                <div className="mb-5">
+                  <FieldLabel htmlFor="login-pin">PIN</FieldLabel>
+                  <Input
+                    id="login-pin"
+                    type="password"
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    required
+                    value={secret}
+                    onChange={(ev) => setSecret(ev.target.value.replace(/\D/g, ''))}
+                    placeholder="6 digits"
+                    autoComplete="one-time-code"
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="mb-5">
+                  <FieldLabel htmlFor="login-email">Email</FieldLabel>
+                  <Input
+                    id="login-email"
+                    type="email"
+                    required
+                    value={identifier}
+                    onChange={(ev) => setIdentifier(ev.target.value)}
+                    autoComplete="username"
+                  />
+                </div>
+                <div className="mb-5">
+                  <FieldLabel htmlFor="login-password">Password</FieldLabel>
+                  <Input
+                    id="login-password"
+                    type="password"
+                    required
+                    value={secret}
+                    onChange={(ev) => setSecret(ev.target.value)}
+                    autoComplete="current-password"
+                  />
+                </div>
+              </>
+            )}
             {error ? (
               <div className="mb-5 rounded-xl border border-[#b42318]/30 bg-[#b42318]/5 px-4 py-3 text-sm font-semibold text-[#b42318]" role="alert">
                 {error}
@@ -78,6 +115,13 @@ function LoginPage() {
             <Button type="submit" variant="gold" className="w-full !py-3.5 text-base" disabled={busy}>
               {busy ? 'Logging in…' : 'Log in'}
             </Button>
+            <button
+              type="button"
+              onClick={() => { setMode(mode === 'PIN' ? 'ADMIN' : 'PIN'); setIdentifier(''); setSecret(''); setError(null) }}
+              className="mt-5 block w-full cursor-pointer text-center text-sm font-semibold text-[#16294d] underline underline-offset-4"
+            >
+              {mode === 'PIN' ? 'Admin? Sign in with email and password' : 'Team member? Sign in with your PIN'}
+            </button>
           </div>
         </form>
       </main>

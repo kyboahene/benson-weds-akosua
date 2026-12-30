@@ -1,7 +1,8 @@
 import { v } from 'convex/values'
 import { internal } from './_generated/api'
 import { internalMutation, mutation, query } from './_generated/server'
-import { requireAdmin, requireOrganizer } from './auth'
+import { requireAdmin, requireOrganizer, requireUser } from './auth'
+import type { Doc, Id } from './_generated/dataModel'
 import { giftCategory, giftDonorType, giftRecipient } from './schema'
 import { getSettingsDoc } from './settings'
 import { giftThankYouMessage, normalizePhoneForSms } from './sms'
@@ -45,19 +46,31 @@ export const backfillReferences = internalMutation({
   },
 })
 
+/** Admins and organizers edit anything. Everyone else edits only what they recorded themselves. */
+function canEditRecord(caller: Doc<'users'>, ownerId: Id<'users'> | undefined): boolean {
+  if (caller.role === 'ADMIN' || caller.role === 'ORGANIZER') return true
+  return ownerId !== undefined && ownerId === caller._id
+}
+
 export const listGifts = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
-    await requireOrganizer(ctx, token)
+    const caller = await requireUser(ctx, token)
     const gifts = await ctx.db.query('gifts').withIndex('by_receivedAt').order('desc').collect()
-    const cashTotal = gifts
-      .filter((g) => g.category === 'CASH')
-      .reduce((s, g) => s + (g.amount ?? 0), 0)
+    // Registrars can see gifts but not the running money total.
+    const cashTotal = caller.role === 'REGISTRAR' || caller.role === 'HELPER'
+      ? 0
+      : gifts.filter((g) => g.category === 'CASH').reduce((s, g) => s + (g.amount ?? 0), 0)
     // Attach guest names for display.
     const out = []
     for (const gift of gifts) {
       const guest = gift.guestId ? await ctx.db.get(gift.guestId) : null
-      out.push({ ...gift, guestName: guest?.fullName ?? null })
+      out.push({
+        ...gift,
+        guestName: guest?.fullName ?? null,
+        guestPhone: guest?.phone ?? null,
+        canEdit: canEditRecord(caller, gift.receivedByUserId),
+      })
     }
     return { gifts: out, cashTotal, total: gifts.length }
   },
@@ -121,7 +134,7 @@ export const createGift = mutation({
     notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const caller = await requireOrganizer(ctx, args.token)
+    const caller = await requireUser(ctx, args.token)
     if (args.donorType === 'ORGANIZATION' && args.guestId) {
       throw new Error('An organization gift cannot be linked to an individual guest.')
     }
@@ -178,9 +191,10 @@ export const updateGift = mutation({
     notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await requireOrganizer(ctx, args.token)
+    const caller = await requireUser(ctx, args.token)
     const gift = await ctx.db.get(args.giftId)
     if (!gift) throw new Error('Gift not found.')
+    if (!canEditRecord(caller, gift.receivedByUserId)) throw new Error('You can only edit gifts you recorded yourself.')
     if (args.donorType === 'ORGANIZATION' && args.guestId) {
       throw new Error('An organization gift cannot be linked to an individual guest.')
     }

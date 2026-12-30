@@ -18,11 +18,11 @@ const ROLE_PATHS: Record<'ORGANIZER' | 'REGISTRAR', string[]> = {
   ORGANIZER: [
     '/dashboard', '/dashboard/guests', '/dashboard/guest-form', '/dashboard/gifts',
     '/dashboard/gift-form', '/dashboard/groups', '/dashboard/vendors', '/dashboard/planning',
-    '/dashboard/budget',
-    '/dashboard/messages', '/dashboard/message-form', '/dashboard/qr',
+    '/dashboard/qr',
   ],
   REGISTRAR: [
-    '/dashboard', '/dashboard/guests', '/dashboard/guest-form', '/dashboard/qr',
+    '/dashboard', '/dashboard/guests', '/dashboard/guest-form', '/dashboard/gifts',
+    '/dashboard/gift-form', '/dashboard/qr',
   ],
 }
 
@@ -30,7 +30,9 @@ export function canAccessDashboardPath(role: string | null | undefined, pathname
   const canonical = canonicalRole(role)
   if (canonical === 'ADMIN') return true
   if (canonical !== 'ORGANIZER' && canonical !== 'REGISTRAR') return false
-  return ROLE_PATHS[canonical].some((path) => pathname === path || pathname.startsWith(`${path}/`))
+  const clean = pathname.replace(/\/+$/, '') || '/'
+  // '/dashboard' is the overview page only. As a prefix it would match every page below it.
+  return ROLE_PATHS[canonical].some((path) => clean === path || (path !== '/dashboard' && clean.startsWith(`${path}/`)))
 }
 
 export const ROLE_OPTIONS = [

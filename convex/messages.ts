@@ -2,7 +2,7 @@ import { v } from 'convex/values'
 import { internal } from './_generated/api'
 import { action, internalMutation, internalQuery, query } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
-import { requireOrganizer } from './auth'
+import { requireAdmin } from './auth'
 import { normalizePhoneForSms } from './guests'
 import { sendViaArkesel, smsConfigured, smsSandbox, smsSenderId } from './sms'
 
@@ -14,7 +14,7 @@ export const getCaller = internalQuery({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
     try {
-      return await requireOrganizer(ctx, token)
+      return await requireAdmin(ctx, token)
     } catch {
       return null
     }
@@ -224,7 +224,7 @@ export const sendCampaign = action({
 export const listCampaigns = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
-    await requireOrganizer(ctx, token)
+    await requireAdmin(ctx, token)
     return await ctx.db.query('messageCampaigns').withIndex('by_createdAt').order('desc').collect()
   },
 })
@@ -232,7 +232,7 @@ export const listCampaigns = query({
 export const listRecipients = query({
   args: { token: v.string(), campaignId: v.id('messageCampaigns') },
   handler: async (ctx, { token, campaignId }) => {
-    await requireOrganizer(ctx, token)
+    await requireAdmin(ctx, token)
     return await ctx.db
       .query('messageRecipients')
       .withIndex('by_campaign', (q) => q.eq('campaignId', campaignId))

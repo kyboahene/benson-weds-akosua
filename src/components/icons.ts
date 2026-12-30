@@ -32,3 +32,4 @@ export { UserCheckIcon as UserCheck } from '@solar-icons/react/linear/user-check
 export { UserMinusIcon as UserMinus } from '@solar-icons/react/linear/user-minus'
 export { UserPlusIcon as UserPlus } from '@solar-icons/react/linear/user-plus'
 export { UsersGroupTwoRoundedIcon as Users } from '@solar-icons/react/linear/users-group-two-rounded'
+export { UserRoundedIcon as Account } from '@solar-icons/react/linear/user-rounded'

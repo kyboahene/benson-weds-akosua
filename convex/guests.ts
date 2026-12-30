@@ -141,6 +141,12 @@ export const publicRegister = mutation({
   },
 })
 
+/** Admins and organizers edit any guest. A registrar edits only the guests they registered. */
+function canEditGuest(caller: Doc<'users'>, guest: Doc<'guests'>): boolean {
+  if (caller.role === 'ADMIN' || caller.role === 'ORGANIZER') return true
+  return guest.registeredByUserId !== undefined && guest.registeredByUserId === caller._id
+}
+
 export const listGuests = query({
   args: {
     token: v.string(),
@@ -151,7 +157,7 @@ export const listGuests = query({
     rsvpStatus: v.optional(guestRsvpStatus),
   },
   handler: async (ctx, args) => {
-    await requireUser(ctx, args.token)
+    const caller = await requireUser(ctx, args.token)
     let guests = await ctx.db.query('guests').order('desc').collect()
     if (args.rsvpStatus) guests = guests.filter((g) => (g.rsvpStatus ?? 'PENDING') === args.rsvpStatus)
     if (args.attendingFor) {
@@ -171,7 +177,7 @@ export const listGuests = query({
           (g.email ?? '').toLowerCase().includes(q),
       )
     }
-    return guests
+    return guests.map((g) => ({ ...g, canEdit: canEditGuest(caller, g) }))
   },
 })
 
@@ -214,6 +220,7 @@ export const updateGuest = mutation({
     const caller = await requireUser(ctx, args.token)
     const guest = await ctx.db.get(args.guestId)
     if (!guest) throw new Error('Guest not found.')
+    if (!canEditGuest(caller, guest)) throw new Error('You can only edit guests you registered yourself.')
     const { attendingFor, attendingForList } = normalizeAttendingFor(args.attendingForList, args.attendingFor)
     const { registrationType, partySize } = normalizeParty(args.registrationType, args.partySize)
     await ctx.db.patch(args.guestId, {

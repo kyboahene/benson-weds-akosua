@@ -86,13 +86,23 @@ export const guestRsvpStatus = v.union(
 export default defineSchema({
   users: defineTable({
     name: v.string(),
-    email: v.string(),
-    passwordHash: v.string(),
-    salt: v.string(),
+    /** Admins sign in with email + password. Other roles may have no email. */
+    email: v.optional(v.string()),
+    passwordHash: v.optional(v.string()),
+    salt: v.optional(v.string()),
+    /** Non-admin team members sign in with phone + a 6-digit PIN (stored only as a PBKDF2 hash). */
+    phone: v.optional(v.string()),
+    pinHash: v.optional(v.string()),
+    pinSalt: v.optional(v.string()),
+    /** Wrong sign-in attempts since the last success; 5 in a row locks the account for 15 minutes. */
+    failedAttempts: v.optional(v.number()),
+    lockedUntil: v.optional(v.number()),
     role: userRole,
     isActive: v.boolean(),
     createdAt: v.number(),
-  }).index('by_email', ['email']),
+  })
+    .index('by_email', ['email'])
+    .index('by_phone', ['phone']),
 
   sessions: defineTable({
     token: v.string(),

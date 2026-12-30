@@ -3,7 +3,7 @@ import { Link, Navigate, Outlet, createFileRoute, useRouterState } from '@tansta
 import { useAuth } from '../lib/app'
 import { canAccessDashboardPath, roleLabel } from '../lib/permissions'
 import { DashboardBrandLoader } from '../components/dashboard-ui'
-import { Calendar, ChevronDown, Gift, Home, Logout, Messages, More, QrCode, Settings, Tag, UserPlus, Users, Vendors, Wallet } from '../components/icons'
+import { Account, Calendar, ChevronDown, Gift, Home, Logout, Messages, More, QrCode, Settings, Tag, UserPlus, Users, Vendors, Wallet } from '../components/icons'
 import { Button, Modal } from '../components/ui'
 
 export const Route = createFileRoute('/dashboard')({ component: DashboardLayout })
@@ -28,10 +28,13 @@ const NAV_GROUPS = [
   ] },
 ] as const
 
+// Tab bar candidates in priority order. Only pages the role can open are used, at most four.
 const PHONE_LINKS = [
   { to: '/dashboard', label: 'Home', icon: Home },
   { to: '/dashboard/guests', label: 'Guests', icon: Users },
+  { to: '/dashboard/gifts', label: 'Gifts', icon: Gift },
   { to: '/dashboard/planning', label: 'Plan', icon: Calendar },
+  { to: '/dashboard/qr', label: 'QR code', icon: QrCode },
 ] as const
 
 const EDITOR_PARENT: Record<string, string> = {
@@ -72,7 +75,9 @@ function DashboardLayout() {
   })).filter((group) => group.items.length > 0)
   const currentPage = EDITOR_PARENT[pathname] ?? pathname.replace(/\/$/, '')
   const activePage = groups.flatMap((group) => group.items).find((item) => item.to === currentPage)
-  const phoneLinks = PHONE_LINKS.filter(({ to }) => canAccessDashboardPath(user.role, to))
+  const phoneLinks = PHONE_LINKS.filter(({ to }) => canAccessDashboardPath(user.role, to)).slice(0, 4)
+  // Pages that do not fit in the tab bar. With none left, the last tab is just the account sheet (no "More").
+  const hasOverflow = groups.flatMap((group) => group.items).some((item) => !phoneLinks.some(({ to }) => to === item.to))
 
   const navigation = () => groups.map(({ label, items }) => (
     <div className="dashboard-nav-group" key={label}>
@@ -149,15 +154,15 @@ function DashboardLayout() {
             <span>{label}</span>
           </Link>
         ))}
-        <button type="button" aria-label="More dashboard pages" aria-expanded={mobileNav} aria-haspopup="dialog" data-current={!phoneLinks.some(({ to }) => to === currentPage)} onClick={() => setMobileNav(true)}>
-          <More size={21} aria-hidden="true" />
-          <span>More</span>
+        <button type="button" aria-label={hasOverflow ? 'More dashboard pages' : 'Account'} aria-expanded={mobileNav} aria-haspopup="dialog" data-current={hasOverflow && !phoneLinks.some(({ to }) => to === currentPage)} onClick={() => setMobileNav(true)}>
+          {hasOverflow ? <More size={21} aria-hidden="true" /> : <Account size={21} aria-hidden="true" />}
+          <span>{hasOverflow ? 'More' : 'Account'}</span>
         </button>
       </nav>
 
-      <Modal open={mobileNav} title="Dashboard menu" onClose={() => setMobileNav(false)}>
-        <nav className="dashboard-menu-links" aria-label="All dashboard pages">{navigation()}</nav>
-        <div className="dashboard-menu-footer">
+      <Modal open={mobileNav} title={hasOverflow ? 'Dashboard menu' : 'Account'} onClose={() => setMobileNav(false)}>
+        {hasOverflow ? <nav className="dashboard-menu-links" aria-label="All dashboard pages">{navigation()}</nav> : null}
+        <div className={hasOverflow ? 'dashboard-menu-footer' : 'dashboard-menu-footer dashboard-menu-footer-solo'}>
           <span><strong>{user.name}</strong><small>{roleLabel(user.role)}</small></span>
           <Button type="button" variant="outline" onClick={() => { setMobileNav(false); setShowLogoutConfirm(true) }}>
             <Logout size={17} aria-hidden="true" /> Log out

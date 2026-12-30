@@ -20,7 +20,10 @@ export const convexConfigured = Boolean(import.meta.env.VITE_CONVEX_URL)
 export type AuthUser = {
   _id: string
   name: string
-  email: string
+  email: string | null
+  phone?: string | null
+  usesPin?: boolean
+  isLocked?: boolean
   role: 'ADMIN' | 'ORGANIZER' | 'REGISTRAR' | 'HELPER'
   isActive: boolean
   createdAt: number
@@ -31,7 +34,8 @@ type AuthState = {
   user: AuthUser | null
   /** false while we're still reading localStorage / validating the session. */
   ready: boolean
-  login: (email: string, password: string) => Promise<void>
+  /** `identifier` is an email (admins) or a phone number (team members); `secret` is the password or PIN. */
+  login: (identifier: string, secret: string) => Promise<void>
   logout: () => Promise<void>
 }
 
@@ -63,8 +67,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const me = useQuery(api.auth.me, token ? { token } : 'skip') as AuthUser | null | undefined
 
   const login = useCallback(
-    async (email: string, password: string) => {
-      const result = await loginAction({ email, password })
+    async (identifier: string, secret: string) => {
+      const result = await loginAction({ identifier, secret })
       setToken(result.token)
       try {
         window.localStorage.setItem(STORAGE_KEY, result.token)

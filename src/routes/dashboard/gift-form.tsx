@@ -32,6 +32,7 @@ type GiftRecord = {
   amount?: number
   currency?: string
   notes?: string
+  canEdit?: boolean
 }
 
 type GuestOption = { _id: string; fullName: string; phone: string }
@@ -91,7 +92,7 @@ function GuestPicker({ guests, value, onChange }: { guests: GuestOption[]; value
 }
 
 function GiftFormPage() {
-  const { token } = useAuth()
+  const { token, user } = useAuth()
   const { giftId, guestId: preselectedGuestId } = Route.useSearch()
   const navigate = useNavigate()
 
@@ -101,6 +102,7 @@ function GiftFormPage() {
   const guests = useQuery(api.guests.listGuests, token ? { token } : 'skip') as GuestOption[] | undefined
   const createGift = useMutation(api.gifts.createGift)
   const updateGift = useMutation(api.gifts.updateGift)
+  const deleteGift = useMutation(api.gifts.deleteGift)
 
   const [donorName, setDonorName] = useState('')
   const [donorPhone, setDonorPhone] = useState('')
@@ -197,12 +199,32 @@ function GiftFormPage() {
     }
   }
 
+  async function onDeleteGift() {
+    if (!token || !gift || !window.confirm(`Delete gift from ${gift.donorName}?`)) return
+    try {
+      await deleteGift({ token, giftId: gift._id as never })
+      await navigate({ to: '/dashboard/gifts', search: { created: undefined } })
+    } catch (cause) {
+      setError(errorMessage(cause))
+    }
+  }
+
   if (giftId && !gifts) return <FormSkeleton fields={7} />
   if (giftId && gifts && !gift) {
     return (
       <div className="demo-panel">
         <h1 className="display-title m-0 text-3xl font-semibold">Gift not found</h1>
         <p className="text-[var(--sea-ink-soft)]">This gift may have been removed from the list.</p>
+        <Link to="/dashboard/gifts" search={{ created: undefined }} className="demo-button no-underline">Back to gifts</Link>
+      </div>
+    )
+  }
+
+  if (gift && gift.canEdit === false) {
+    return (
+      <div className="demo-panel">
+        <h1 className="display-title m-0 text-3xl font-semibold">You can’t edit this gift</h1>
+        <p className="text-[var(--sea-ink-soft)]">You can edit gifts you recorded yourself. Everyone else’s are view-only.</p>
         <Link to="/dashboard/gifts" search={{ created: undefined }} className="demo-button no-underline">Back to gifts</Link>
       </div>
     )
@@ -223,7 +245,7 @@ function GiftFormPage() {
         <div>
           <fieldset className="border-0 p-0 pb-5">
             <legend className="mb-3 text-sm font-bold">Step 1 · Who gave this gift?</legend>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4">
               <div className="block">
                 <span className="mb-1 block text-sm font-bold">Donor type *</span>
                 <Select label="Donor type"
@@ -260,7 +282,7 @@ function GiftFormPage() {
                 </div>
               ) : null}
               {donorType === 'INDIVIDUAL' && donorSource === 'GUEST' ? (
-                <div className="block sm:col-span-2">
+                <div className="block">
                   <span className="mb-1 block text-sm font-bold">Choose the guest *</span>
                   {guests === undefined ? <Skeleton className="h-11 w-full rounded-xl" /> : <GuestPicker guests={guests} value={guestId} onChange={setGuestId} />}
                   {guests?.length === 0 ? <span className="mt-1 block text-xs text-[var(--sea-ink-soft)]">No guests are registered yet. Choose “Not on guest list” to record this donor by name.</span> : null}
@@ -296,7 +318,7 @@ function GiftFormPage() {
           </section>
           <fieldset className="p-0 pt-5">
             <legend className="mb-3 text-sm font-bold">Step 3 · Gift details</legend>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4">
               <div className="block">
                 <span className="mb-1 block text-sm font-bold">Gift category *</span>
                 <Select label="Gift category"
@@ -325,7 +347,7 @@ function GiftFormPage() {
                   </label>
                 </>
               ) : null}
-              <label className="block sm:col-span-2">
+              <label className="block">
                 <span className="mb-1 block text-sm font-bold">Notes (optional)</span>
                 <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Handed to usher…, message card says…" />
               </label>
@@ -340,6 +362,11 @@ function GiftFormPage() {
           <Button type="button" variant="outline" disabled={busy} onClick={() => void navigate({ to: '/dashboard/gifts', search: { created: undefined } })}>
             Cancel
           </Button>
+          {gift && user?.role === 'ADMIN' ? (
+            <Button type="button" variant="outline" className="ml-auto !border-[#b3402f]/40 !text-[#b3402f]" disabled={busy} onClick={() => void onDeleteGift()}>
+              Delete gift
+            </Button>
+          ) : null}
         </div>
       </form>
     </div>

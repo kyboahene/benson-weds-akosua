@@ -59,6 +59,15 @@ export function registrationWelcomeMessage(fullName: string, settings: Parameter
   return `Akwaaba, ${fullName.trim()}! Thank you for registering at the wedding of ${coupleNames(settings)}. We are so glad you are here to celebrate with us.`
 }
 
+/** Sign-in details texted to a team member. Never logged in full: see `hideContent` on `sendOne`. */
+export function pinMessage(name: string, phone: string, pin: string): string {
+  return `Hi ${givenName(name)}, your wedding dashboard sign-in. Phone: ${phone}  PIN: ${pin}. Keep it private and do not share it.`
+}
+
+export function passwordMessage(name: string, email: string, password: string): string {
+  return `Hi ${givenName(name)}, your wedding dashboard sign-in. Email: ${email}  Password: ${password}. Please change it after you sign in.`
+}
+
 export function smsConfigured(): boolean {
   return Boolean(env.ARKESEL_API_KEY)
 }
@@ -147,8 +156,10 @@ export const sendOne = internalAction({
     purpose: v.string(),
     guestId: v.optional(v.id('guests')),
     giftId: v.optional(v.id('gifts')),
+    /** Keep the message text out of the SMS log (PINs, passwords). */
+    hideContent: v.optional(v.boolean()),
   },
-  handler: async (ctx, { to, content, purpose, guestId, giftId }): Promise<void> => {
+  handler: async (ctx, { to, content, purpose, guestId, giftId, hideContent }): Promise<{ status: 'SENT' | 'MOCK' | 'FAILED'; detail: string }> => {
     const phone = normalizePhoneForSms(to)
     const text = toGsm(content)
     let status: 'SENT' | 'MOCK' | 'FAILED'
@@ -161,6 +172,15 @@ export const sendOne = internalAction({
       status = !result.ok ? 'FAILED' : result.sandbox ? 'MOCK' : 'SENT'
       detail = result.detail
     }
-    await ctx.runMutation(internal.sms.logSms, { to: phone, content: text, purpose, status, detail, guestId, giftId })
+    await ctx.runMutation(internal.sms.logSms, {
+      to: phone,
+      content: hideContent ? '(sign-in details hidden)' : text,
+      purpose,
+      status,
+      detail,
+      guestId,
+      giftId,
+    })
+    return { status, detail }
   },
 })

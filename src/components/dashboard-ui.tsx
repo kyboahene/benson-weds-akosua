@@ -56,6 +56,23 @@ export function TableSkeleton({ headers, rows = 8 }: { headers: string[]; rows?:
   )
 }
 
+/** Loading placeholder for the phone list rows (avatar + two lines). */
+export function PhoneListSkeleton({ rows = 7 }: { rows?: number }) {
+  return (
+    <ul className="phone-list sm:hidden" aria-hidden="true">
+      {Array.from({ length: rows }, (_, row) => (
+        <li key={row} className="phone-row">
+          <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+          <div className="phone-row-main gap-2">
+            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="h-3 w-1/2" />
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export function CardGridSkeleton({ count = 6 }: { count?: number }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-live="polite">
