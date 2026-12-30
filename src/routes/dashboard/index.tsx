@@ -44,11 +44,6 @@ function OverviewPage() {
           value={String(stats.totalGuests)}
           sub={`${stats.totalPartySize} people incl. parties`}
         />
-        <StatCard
-          label="RSVP confirmed"
-          value={`${stats.byRsvp.CONFIRMED} / ${stats.totalGuests}`}
-          sub={`${stats.byRsvp.PENDING} awaiting · ${stats.byRsvp.DECLINED} declined`}
-        />
         {!isRegistrar ? <StatCard
           label="Gifts received"
           value={String(stats.totalGifts)}

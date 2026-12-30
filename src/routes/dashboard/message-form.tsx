@@ -9,8 +9,7 @@ import { errorMessage, useAuth } from '../../lib/app'
 
 export const Route = createFileRoute('/dashboard/message-form')({ component: MessageFormPage })
 
-type Scope = 'ALL' | 'GROUP' | 'SELECTED' | 'RSVP'
-type RsvpStatus = 'PENDING' | 'CONFIRMED' | 'DECLINED'
+type Scope = 'ALL' | 'GROUP' | 'SELECTED'
 
 function MessageFormPage() {
   const { token } = useAuth()
@@ -24,7 +23,6 @@ function MessageFormPage() {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [scope, setScope] = useState<Scope>('ALL')
-  const [rsvpStatus, setRsvpStatus] = useState<RsvpStatus>('PENDING')
   const [groupId, setGroupId] = useState('')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [guestQuery, setGuestQuery] = useState('')
@@ -36,10 +34,9 @@ function MessageFormPage() {
     const all = guests ?? []
     let recipients = all
     if (scope === 'GROUP') recipients = all.filter((g: any) => g.groupIds.includes(groupId))
-    if (scope === 'RSVP') recipients = all.filter((g: any) => (g.rsvpStatus ?? 'PENDING') === rsvpStatus)
     if (scope === 'SELECTED') recipients = all.filter((g: any) => selectedIds.includes(g._id))
     return recipients.filter((guest: any) => guest.phone.trim().length >= 7)
-  }, [guests, scope, groupId, selectedIds, rsvpStatus])
+  }, [guests, scope, groupId, selectedIds])
 
   const filteredGuests = useMemo(() => {
     const all = guests ?? []
@@ -73,7 +70,6 @@ function MessageFormPage() {
         scope,
         groupId: scope === 'GROUP' && groupId ? (groupId as never) : undefined,
         guestIds: scope === 'SELECTED' ? (selectedIds as never[]) : undefined,
-        rsvpStatus: scope === 'RSVP' ? rsvpStatus : undefined,
       })
       await navigate({ to: '/dashboard/messages' })
     } catch (cause) {
@@ -121,7 +117,6 @@ function MessageFormPage() {
               onChange={(value) => setScope(value as Scope)}
               options={[
                 { value: 'ALL', label: 'All registered guests' },
-                { value: 'RSVP', label: 'Guests by RSVP status' },
                 { value: 'GROUP', label: 'One group' },
                 { value: 'SELECTED', label: 'Selected people' },
               ]}
@@ -136,12 +131,6 @@ function MessageFormPage() {
                 placeholder="Choose a group…"
                 options={(groups ?? []).map((group: any) => ({ value: group._id, label: `${group.name} (${group.memberCount})` }))}
               />}
-            </div>
-          ) : null}
-          {scope === 'RSVP' ? (
-            <div className="block">
-              <span className="mb-1 block text-sm font-bold">RSVP status *</span>
-              <Select label="RSVP status" value={rsvpStatus} onChange={(value) => setRsvpStatus(value as RsvpStatus)} options={[{ value: 'PENDING', label: 'Awaiting RSVP' }, { value: 'CONFIRMED', label: 'Confirmed' }, { value: 'DECLINED', label: 'Declined' }]} />
             </div>
           ) : null}
           {scope === 'SELECTED' ? (

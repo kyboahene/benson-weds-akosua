@@ -16,7 +16,6 @@ import {
 } from '../../lib/app'
 import { downloadCsv } from '../../lib/csv'
 
-const RSVP_LABEL = { CONFIRMED: 'Confirmed', DECLINED: 'Declined', PENDING: 'Awaiting' } as const
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
@@ -35,7 +34,6 @@ type GuestRow = {
   attendingForList?: string[]
   registrationType?: string
   relationship?: string
-  rsvpStatus?: 'PENDING' | 'CONFIRMED' | 'DECLINED'
   partySize: number
   notes?: string
   source: string
@@ -49,14 +47,13 @@ function GuestsPage() {
   const isAdmin = user?.role === 'ADMIN'
   // Registrars work the welcome desk: no groups, no exports.
   const isRegistrar = user?.role === 'REGISTRAR'
-  const guestHeaders = isRegistrar ? ['Guest', 'Here for', 'RSVP', 'Source', 'Registered', ''] : ['Guest', 'Here for', 'RSVP', 'Source', 'Groups', 'Registered', '']
+  const guestHeaders = isRegistrar ? ['Guest', 'Here for', 'Source', 'Registered', ''] : ['Guest', 'Here for', 'Source', 'Groups', 'Registered', '']
 
   const [search, setSearch] = useState('')
   const [showFilters, setShowFilters] = useState(false)
   const [sideFilter, setSideFilter] = useState<string>('ALL')
   const [sourceFilter, setSourceFilter] = useState<string>('ALL')
   const [groupFilter, setGroupFilter] = useState<string>('ALL')
-  const [rsvpFilter, setRsvpFilter] = useState<string>('ALL')
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const groups = useQuery(api.groups.listGroups, token && !isRegistrar ? { token } : 'skip') as any
@@ -70,12 +67,11 @@ function GuestsPage() {
           source:
             sourceFilter === 'ALL' ? undefined : (sourceFilter as 'QR_SCAN' | 'MANUAL'),
           groupId: groupFilter === 'ALL' ? undefined : (groupFilter as never),
-          rsvpStatus: rsvpFilter === 'ALL' ? undefined : (rsvpFilter as 'PENDING' | 'CONFIRMED' | 'DECLINED'),
         }
       : 'skip',
   ) as GuestRow[] | undefined
 
-  const filterCount = [sideFilter, sourceFilter, groupFilter, rsvpFilter].filter((value) => value !== 'ALL').length
+  const filterCount = [sideFilter, sourceFilter, groupFilter].filter((value) => value !== 'ALL').length
   const deleteGuest = useMutation(api.guests.deleteGuest)
 
   const [error, setError] = useState<string | null>(null)
@@ -83,7 +79,7 @@ function GuestsPage() {
   const { page, setPage, pageCount, pageSize, total, items: pageGuests } = usePageSlice(
     guestRows,
     10,
-    `${search}|${sideFilter}|${sourceFilter}|${groupFilter}|${rsvpFilter}`,
+    `${search}|${sideFilter}|${sourceFilter}|${groupFilter}`,
   )
 
   const groupName = useMemo(() => {
@@ -105,13 +101,12 @@ function GuestsPage() {
     const groupLabels = (guest: GuestRow) => guest.groupIds.map((id) => groupName.get(id)).filter(Boolean).join('; ')
     downloadCsv(
       'wedding-guests.csv',
-      ['Name', 'Phone', 'Email', 'Here for', 'RSVP', 'Relationship', 'Party size', 'Groups', 'Source', 'Registered at'],
+      ['Name', 'Phone', 'Email', 'Here for', 'Relationship', 'Party size', 'Groups', 'Source', 'Registered at'],
       guestRows.map((guest) => [
         guest.fullName,
         guest.phone,
         guest.email,
         attendingForLabels(guest),
-        guest.rsvpStatus ?? 'PENDING',
         guest.relationship,
         guest.partySize,
         groupLabels(guest),
@@ -189,17 +184,6 @@ function GuestsPage() {
                 ...(groups ?? []).map((g: any) => ({ value: g._id, label: g.name })),
               ]}
             /> : null}
-            <Select
-              label="Filter by RSVP"
-              value={rsvpFilter}
-              onChange={setRsvpFilter}
-              options={[
-                { value: 'ALL', label: 'All RSVPs' },
-                { value: 'PENDING', label: 'Awaiting RSVP' },
-                { value: 'CONFIRMED', label: 'Confirmed' },
-                { value: 'DECLINED', label: 'Declined' },
-              ]}
-            />
           </div>
         </div>
 
@@ -214,7 +198,6 @@ function GuestsPage() {
           <>
           <ul className="phone-list sm:hidden" aria-label="Guest list">
             {pageGuests.map((g) => {
-              const status = (g.rsvpStatus ?? 'PENDING') as keyof typeof RSVP_LABEL
               const side = attendingForLabels(g)
               const body = (
                 <>
@@ -222,7 +205,7 @@ function GuestsPage() {
                   <span className="phone-row-main">
                     <strong className="phone-row-title">{g.fullName}</strong>
                     <span className="phone-row-sub">{g.phone}{g.partySize > 1 ? ` · party of ${g.partySize}` : ''}</span>
-                    <span className="phone-row-meta"><i className="phone-dot" data-status={status} aria-hidden="true" />{RSVP_LABEL[status]}{side ? ` · ${side}` : ''}</span>
+                    <span className="phone-row-meta">{g.source === 'QR_SCAN' ? 'QR scan' : 'Manual'}{side ? ` · ${side}` : ''}</span>
                   </span>
                 </>
               )
@@ -265,7 +248,6 @@ function GuestsPage() {
                     </details>
                   </TableCell>
                   <TableCell label="Here for" className="guest-record-extra">{guestSide}</TableCell>
-                  <TableCell label="RSVP"><span className="demo-pill">{g.rsvpStatus === 'CONFIRMED' ? 'Confirmed' : g.rsvpStatus === 'DECLINED' ? 'Declined' : 'Awaiting'}</span></TableCell>
                   <TableCell label="Source" className="guest-record-extra"><span className="demo-pill">{registrationSource}</span></TableCell>
                   {!isRegistrar ? <TableCell label="Groups" className="guest-record-extra text-sm">{guestGroups || '—'}</TableCell> : null}
                   <TableCell label="Registered" className="guest-record-extra whitespace-nowrap text-sm">{registrationDate}</TableCell>
